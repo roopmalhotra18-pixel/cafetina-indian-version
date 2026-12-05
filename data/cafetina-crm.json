@@ -11,10 +11,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/indian_paneer_naan_1796463589228.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-01.jpg",
       "imagePosition": "center center",
-      "imageScale": 1.75,
-      "imageOrigin": "38% 58%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-02",
@@ -27,10 +27,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/hero_cafetina_feast_1796463589154.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-02.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.45,
-      "imageOrigin": "46% 74%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-03",
@@ -43,10 +43,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_indian_classics_quad_1796465009711.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-03.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-04",
@@ -59,10 +59,10 @@
       "available": true,
       "signature": false,
       "dietary": "Pure Veg",
-      "imageUrl": "/src/assets/images/dish_indian_classics_quad_1796465009711.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-04.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "100% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-05",
@@ -75,10 +75,10 @@
       "available": true,
       "signature": false,
       "dietary": "Pure Veg",
-      "imageUrl": "/src/assets/images/dish_indian_classics_quad_1796465009711.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-05.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 100%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-06",
@@ -91,10 +91,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/indian_paneer_naan_1796463589228.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-06.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.05,
-      "imageOrigin": "94% 14%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-07",
@@ -107,10 +107,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_indian_classics_quad_1796465009711.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-07.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.8,
-      "imageOrigin": "12% 86%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-08",
@@ -123,10 +123,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/hero_cafetina_feast_1796463589154.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-08.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.6,
-      "imageOrigin": "14% 62%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-09",
@@ -139,10 +139,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/indian_paneer_naan_1796463589228.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-09.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "92% 94%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-10",
@@ -155,10 +155,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/indian_paneer_naan_1796463589228.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-10.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.35,
-      "imageOrigin": "96% 80%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-11",
@@ -171,10 +171,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_indian_classics_quad_1796465009711.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-11.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "100% 100%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "ind-12",
@@ -187,10 +187,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/street_food_chaat_1796463590024.jpg",
+      "imageUrl": "/src/assets/images/dishes/ind-12.jpg",
       "imagePosition": "center center",
-      "imageScale": 2,
-      "imageOrigin": "94% 66%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "str-01",
@@ -203,10 +203,10 @@
       "available": true,
       "signature": true,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/street_food_chaat_1796463590024.jpg",
+      "imageUrl": "/src/assets/images/dishes/str-01.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "48% 40%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "str-02",
@@ -219,10 +219,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/street_food_chaat_1796463590024.jpg",
+      "imageUrl": "/src/assets/images/dishes/str-02.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.25,
-      "imageOrigin": "50% 94%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "str-03",
@@ -235,10 +235,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/hero_cafetina_feast_1796463589154.jpg",
+      "imageUrl": "/src/assets/images/dishes/str-03.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.6,
-      "imageOrigin": "92% 62%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "str-04",
@@ -251,10 +251,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/street_food_chaat_1796463590024.jpg",
+      "imageUrl": "/src/assets/images/dishes/str-04.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.35,
-      "imageOrigin": "49% 88%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "str-05",
@@ -267,10 +267,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/real_samosa_cutout_1796464614754.jpg",
+      "imageUrl": "/src/assets/images/dishes/str-05.jpg",
       "imagePosition": "center center",
-      "imageScale": 1.15,
-      "imageOrigin": "52% 54%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "str-06",
@@ -283,10 +283,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/dish_street_food_quad_1796465010076.jpg",
+      "imageUrl": "/src/assets/images/dishes/str-06.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "str-07",
@@ -299,10 +299,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/street_food_chaat_1796463590024.jpg",
+      "imageUrl": "/src/assets/images/dishes/str-07.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "94% 66%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "str-08",
@@ -315,10 +315,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_street_food_quad_1796465010076.jpg",
+      "imageUrl": "/src/assets/images/dishes/str-08.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "100% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "str-09",
@@ -331,10 +331,10 @@
       "available": true,
       "signature": false,
       "dietary": "Pure Veg",
-      "imageUrl": "/src/assets/images/dish_street_food_quad_1796465010076.jpg",
+      "imageUrl": "/src/assets/images/dishes/str-09.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 100%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "str-10",
@@ -347,10 +347,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_street_food_quad_1796465010076.jpg",
+      "imageUrl": "/src/assets/images/dishes/str-10.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "100% 100%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-01",
@@ -363,10 +363,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_continental_quad_1796465010545.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-01.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-02",
@@ -379,10 +379,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_continental_quad_1796465010545.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-02.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "100% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-03",
@@ -395,10 +395,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/continental_pizza_pasta_1796463590683.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-03.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "82% 84%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-04",
@@ -411,10 +411,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_continental_quad_1796465010545.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-04.jpg",
       "imagePosition": "center center",
-      "imageScale": 3.1,
-      "imageOrigin": "4% 92%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-05",
@@ -427,10 +427,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_continental_quad_1796465010545.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-05.jpg",
       "imagePosition": "center center",
-      "imageScale": 3.1,
-      "imageOrigin": "42% 92%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-06",
@@ -443,10 +443,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_continental_quad_1796465010545.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-06.jpg",
       "imagePosition": "center center",
-      "imageScale": 3,
-      "imageOrigin": "96% 92%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-07",
@@ -459,10 +459,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_continental_quad_1796465010545.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-07.jpg",
       "imagePosition": "center center",
-      "imageScale": 3.1,
-      "imageOrigin": "62% 92%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-08",
@@ -475,10 +475,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/real_burgers_fries_1796464616135.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-08.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.4,
-      "imageOrigin": "92% 48%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-09",
@@ -491,10 +491,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/continental_pizza_pasta_1796463590683.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-09.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.5,
-      "imageOrigin": "96% 32%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-10",
@@ -507,10 +507,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/real_burgers_fries_1796464616135.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-10.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "8% 72%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "con-11",
@@ -523,10 +523,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/asian_beverages_chai_1796463590814.jpg",
+      "imageUrl": "/src/assets/images/dishes/con-11.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.05,
-      "imageOrigin": "84% 78%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "piz-01",
@@ -539,10 +539,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/continental_pizza_pasta_1796463590683.jpg",
+      "imageUrl": "/src/assets/images/dishes/piz-01.jpg",
       "imagePosition": "center center",
-      "imageScale": 1.8,
-      "imageOrigin": "14% 62%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "piz-02",
@@ -555,10 +555,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/continental_pizza_pasta_1796463590683.jpg",
+      "imageUrl": "/src/assets/images/dishes/piz-02.jpg",
       "imagePosition": "center center",
-      "imageScale": 1.95,
-      "imageOrigin": "22% 58%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "piz-03",
@@ -571,10 +571,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/continental_pizza_pasta_1796463590683.jpg",
+      "imageUrl": "/src/assets/images/dishes/piz-03.jpg",
       "imagePosition": "center center",
-      "imageScale": 1.7,
-      "imageOrigin": "18% 58%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "piz-04",
@@ -587,10 +587,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/continental_pizza_pasta_1796463590683.jpg",
+      "imageUrl": "/src/assets/images/dishes/piz-04.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "26% 64%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "piz-05",
@@ -603,10 +603,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/real_burgers_fries_1796464616135.jpg",
+      "imageUrl": "/src/assets/images/dishes/piz-05.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "58% 66%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "piz-06",
@@ -619,10 +619,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/real_burgers_fries_1796464616135.jpg",
+      "imageUrl": "/src/assets/images/dishes/piz-06.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.3,
-      "imageOrigin": "56% 60%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "piz-07",
@@ -635,10 +635,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/real_burgers_fries_1796464616135.jpg",
+      "imageUrl": "/src/assets/images/dishes/piz-07.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.5,
-      "imageOrigin": "56% 56%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "asn-01",
@@ -651,10 +651,10 @@
       "available": true,
       "signature": true,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/dish_asian_wok_quad_1796465011425.jpg",
+      "imageUrl": "/src/assets/images/dishes/asn-01.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "asn-02",
@@ -667,10 +667,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/asian_beverages_chai_1796463590814.jpg",
+      "imageUrl": "/src/assets/images/dishes/asn-02.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.15,
-      "imageOrigin": "88% 76%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "asn-03",
@@ -683,10 +683,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/dish_asian_wok_quad_1796465011425.jpg",
+      "imageUrl": "/src/assets/images/dishes/asn-03.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "100% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "asn-04",
@@ -699,10 +699,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/indian_paneer_naan_1796463589228.jpg",
+      "imageUrl": "/src/assets/images/dishes/asn-04.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.2,
-      "imageOrigin": "88% 16%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "asn-05",
@@ -715,10 +715,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/dish_asian_wok_quad_1796465011425.jpg",
+      "imageUrl": "/src/assets/images/dishes/asn-05.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 100%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "asn-06",
@@ -731,10 +731,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/dish_asian_wok_quad_1796465011425.jpg",
+      "imageUrl": "/src/assets/images/dishes/asn-06.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.7,
-      "imageOrigin": "72% 96%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "asn-07",
@@ -747,10 +747,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/dish_asian_wok_quad_1796465011425.jpg",
+      "imageUrl": "/src/assets/images/dishes/asn-07.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.7,
-      "imageOrigin": "98% 96%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-01",
@@ -763,10 +763,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/asian_beverages_chai_1796463590814.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-01.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.2,
-      "imageOrigin": "14% 72%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-02",
@@ -779,10 +779,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/dish_beverages_quad_1796465011987.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-02.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.5,
-      "imageOrigin": "14% 18%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-03",
@@ -795,10 +795,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_beverages_quad_1796465011987.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-03.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-04",
@@ -811,10 +811,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/asian_beverages_chai_1796463590814.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-04.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.4,
-      "imageOrigin": "16% 68%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-05",
@@ -827,10 +827,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/asian_beverages_chai_1796463590814.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-05.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "42% 48%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-06",
@@ -843,10 +843,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_beverages_quad_1796465011987.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-06.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.3,
-      "imageOrigin": "94% 16%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-07",
@@ -859,10 +859,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_beverages_quad_1796465011987.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-07.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "100% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-08",
@@ -875,10 +875,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_beverages_quad_1796465011987.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-08.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 100%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-09",
@@ -891,10 +891,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/real_shakes_waffles_1796464616425.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-09.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.2,
-      "imageOrigin": "14% 58%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-10",
@@ -907,10 +907,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/real_shakes_waffles_1796464616425.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-10.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "16% 52%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-11",
@@ -923,10 +923,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/real_shakes_waffles_1796464616425.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-11.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.35,
-      "imageOrigin": "38% 48%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-12",
@@ -939,10 +939,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/dish_beverages_quad_1796465011987.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-12.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.4,
-      "imageOrigin": "78% 96%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "bev-13",
@@ -955,10 +955,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/dish_beverages_quad_1796465011987.jpg",
+      "imageUrl": "/src/assets/images/dishes/bev-13.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.6,
-      "imageOrigin": "98% 90%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "des-01",
@@ -971,10 +971,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_desserts_breakfast_quad_1796465011557.jpg",
+      "imageUrl": "/src/assets/images/dishes/des-01.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.2,
-      "imageOrigin": "96% 8%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "des-02",
@@ -987,10 +987,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/desserts_gulab_tiramisu_1796463591585.jpg",
+      "imageUrl": "/src/assets/images/dishes/des-02.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "68% 22%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "des-03",
@@ -1003,10 +1003,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_desserts_breakfast_quad_1796465011557.jpg",
+      "imageUrl": "/src/assets/images/dishes/des-03.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 100%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "des-04",
@@ -1019,10 +1019,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/desserts_gulab_tiramisu_1796463591585.jpg",
+      "imageUrl": "/src/assets/images/dishes/des-04.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.15,
-      "imageOrigin": "96% 82%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "des-05",
@@ -1035,10 +1035,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/real_shakes_waffles_1796464616425.jpg",
+      "imageUrl": "/src/assets/images/dishes/des-05.jpg",
       "imagePosition": "center center",
-      "imageScale": 1.9,
-      "imageOrigin": "86% 78%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "des-06",
@@ -1051,10 +1051,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_desserts_breakfast_quad_1796465011557.jpg",
+      "imageUrl": "/src/assets/images/dishes/des-06.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "100% 100%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "des-07",
@@ -1067,10 +1067,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_desserts_breakfast_quad_1796465011557.jpg",
+      "imageUrl": "/src/assets/images/dishes/des-07.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "100% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "des-08",
@@ -1083,10 +1083,10 @@
       "available": true,
       "signature": true,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/desserts_gulab_tiramisu_1796463591585.jpg",
+      "imageUrl": "/src/assets/images/dishes/des-08.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "26% 60%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "des-09",
@@ -1099,10 +1099,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_desserts_breakfast_quad_1796465011557.jpg",
+      "imageUrl": "/src/assets/images/dishes/des-09.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "0% 0%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "brk-01",
@@ -1115,10 +1115,10 @@
       "available": true,
       "signature": true,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/real_breakfast_dosa_1796464616555.jpg",
+      "imageUrl": "/src/assets/images/dishes/brk-01.jpg",
       "imagePosition": "center center",
-      "imageScale": 1.95,
-      "imageOrigin": "18% 82%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "brk-02",
@@ -1131,10 +1131,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/real_breakfast_dosa_1796464616555.jpg",
+      "imageUrl": "/src/assets/images/dishes/brk-02.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.1,
-      "imageOrigin": "82% 52%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "brk-03",
@@ -1147,10 +1147,10 @@
       "available": true,
       "signature": false,
       "dietary": "Vegan Friendly",
-      "imageUrl": "/src/assets/images/dish_street_food_quad_1796465010076.jpg",
+      "imageUrl": "/src/assets/images/dishes/brk-03.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.25,
-      "imageOrigin": "94% 94%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "brk-04",
@@ -1163,10 +1163,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/real_breakfast_dosa_1796464616555.jpg",
+      "imageUrl": "/src/assets/images/dishes/brk-04.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.2,
-      "imageOrigin": "72% 40%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "brk-05",
@@ -1179,10 +1179,10 @@
       "available": true,
       "signature": false,
       "dietary": "Pure Veg",
-      "imageUrl": "/src/assets/images/dish_continental_quad_1796465010545.jpg",
+      "imageUrl": "/src/assets/images/dishes/brk-05.jpg",
       "imagePosition": "center center",
-      "imageScale": 3,
-      "imageOrigin": "96% 92%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "brk-06",
@@ -1195,10 +1195,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_continental_quad_1796465010545.jpg",
+      "imageUrl": "/src/assets/images/dishes/brk-06.jpg",
       "imagePosition": "center center",
-      "imageScale": 3.1,
-      "imageOrigin": "62% 92%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     },
     {
       "id": "brk-07",
@@ -1211,10 +1211,10 @@
       "available": true,
       "signature": false,
       "dietary": "Veg · Contains Dairy",
-      "imageUrl": "/src/assets/images/dish_desserts_breakfast_quad_1796465011557.jpg",
+      "imageUrl": "/src/assets/images/dishes/brk-07.jpg",
       "imagePosition": "center center",
-      "imageScale": 2.08,
-      "imageOrigin": "100% 100%"
+      "imageScale": 1,
+      "imageOrigin": "50% 50%"
     }
   ],
   "customers": [

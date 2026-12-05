@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ShoppingBag } from 'lucide-react';
 import { BookingAndEnquirySection } from './components/BookingAndEnquirySection.tsx';
 import { CartDrawer } from './components/CartDrawer.tsx';
 import { CrmStudioSection } from './components/CrmStudioSection.tsx';
@@ -15,6 +16,7 @@ export interface SheetAppendInstruction {
   tab: string;
   headers: string[];
   row: (string | number | boolean)[];
+  upsertKey?: string;
 }
 
 interface BootstrapPayload {
@@ -111,9 +113,10 @@ export default function App() {
         );
       }
       setCrmVersion((v) => v + 1);
+      await loadBootstrap();
       return syncedViaApi || Boolean(appsScriptRelayed);
     },
-    [autoAppendEnabled, activeSpreadsheetId]
+    [autoAppendEnabled, activeSpreadsheetId, loadBootstrap]
   );
 
   const handleUpdateCart = (menuItemId: string, delta: number) => {
@@ -129,6 +132,11 @@ export default function App() {
   };
 
   const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
+  const menuPriceMap = new Map(menu.map((m) => [m.id, m.price]));
+  const cartSubtotal = Object.entries(cart).reduce(
+    (sum, [id, qty]) => sum + (menuPriceMap.get(id) || 0) * qty,
+    0
+  );
 
   return (
     <div className="min-h-screen bg-[#F5EFE4] text-[#1B1815]">
@@ -181,6 +189,27 @@ export default function App() {
       </main>
 
       <Footer />
+
+      {cartCount > 0 && !cartOpen && (
+        <div className="fixed bottom-5 right-5 z-40">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="flex items-center gap-3 rounded-xl border border-[#FAF6F0]/20 bg-[#181614] px-5 py-3.5 text-sm font-semibold text-[#FAF6F0] shadow-2xl transition-colors hover:bg-[#D95D24] cursor-pointer"
+          >
+            <ShoppingBag className="h-4 w-4 text-[#E0A12C]" aria-hidden="true" />
+            <span>
+              Order Bag · {cartCount} {cartCount === 1 ? 'dish' : 'dishes'}
+            </span>
+            <span className="font-mono tabular-nums text-[#E0A12C]">
+              ₹{cartSubtotal}
+            </span>
+            <span className="rounded-md bg-[#FAF6F0]/15 px-2 py-0.5 text-xs">
+              Checkout &rarr;
+            </span>
+          </button>
+        </div>
+      )}
 
       <CartDrawer
         open={cartOpen}

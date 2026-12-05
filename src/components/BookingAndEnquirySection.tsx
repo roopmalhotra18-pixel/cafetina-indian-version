@@ -65,6 +65,7 @@ export function BookingAndEnquirySection({
   });
   const [fbSaving, setFbSaving] = useState(false);
   const [fbSuccess, setFbSuccess] = useState<string | null>(null);
+  const [fbError, setFbError] = useState<string | null>(null);
 
   const handleReserveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,6 +140,7 @@ export function BookingAndEnquirySection({
   const handleFeedbackSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFbSuccess(null);
+    setFbError(null);
     setFbSaving(true);
     try {
       const res = await fetch('/api/feedback', {
@@ -165,6 +167,8 @@ export function BookingAndEnquirySection({
           : 'Thank you for sharing your moment at CAFETINA.'
       );
       setFbForm({ guestName: '', rating: 5, favoriteDish: 'Masala Chai', comment: '' });
+    } catch (err) {
+      setFbError(err instanceof Error ? err.message : 'Could not publish feedback.');
     } finally {
       setFbSaving(false);
     }
@@ -561,6 +565,12 @@ export function BookingAndEnquirySection({
                     placeholder="What stood out during your visit?"
                     className="w-full rounded-lg border border-[#1B1815]/15 bg-white px-3.5 py-2.5 text-sm text-[#1B1815] focus:border-[#D95D24] focus:outline-none"
                   />
+
+                  {fbError && (
+                    <p role="alert" className="text-xs font-medium text-[#C63D2F]">
+                      {fbError}
+                    </p>
+                  )}
 
                   <button
                     type="submit"

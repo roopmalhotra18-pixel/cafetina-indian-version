@@ -37,7 +37,8 @@ function readSheetsConfig(): StoredSheetsConfig {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   const envUrl = sanitizeText(process.env.GOOGLE_APPS_SCRIPT_URL || '', 300);
-  const envSheetId = sanitizeText(process.env.GOOGLE_SHEETS_SPREADSHEET_ID || '', 120);
+  const rawEnvSheetId = sanitizeText(process.env.GOOGLE_SHEETS_SPREADSHEET_ID || '', 300);
+  const envSheetId = extractSpreadsheetId(rawEnvSheetId).id;
 
   if (!fs.existsSync(SHEETS_CONFIG_FILE)) {
     return {
@@ -47,13 +48,15 @@ function readSheetsConfig(): StoredSheetsConfig {
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(SHEETS_CONFIG_FILE, 'utf8')) as Partial<StoredSheetsConfig>;
+    const parsedSheetId =
+      typeof parsed.spreadsheetId === 'string' ? extractSpreadsheetId(parsed.spreadsheetId).id : envSheetId;
     return {
       appsScriptUrl: isAllowedAppsScriptUrl(parsed.appsScriptUrl || '')
         ? parsed.appsScriptUrl || ''
         : isAllowedAppsScriptUrl(envUrl)
           ? envUrl
           : '',
-      spreadsheetId: sanitizeText(parsed.spreadsheetId || envSheetId, 120),
+      spreadsheetId: parsedSheetId,
       lastRelayAt: parsed.lastRelayAt,
       lastRelayStatus: parsed.lastRelayStatus,
     };
@@ -218,10 +221,29 @@ function isAllowedAppsScriptUrl(rawUrl: string): boolean {
   }
 }
 
+function extractSpreadsheetId(rawInput: string): { id: string; error?: string } {
+  const trimmed = sanitizeText(rawInput, 300);
+  if (!trimmed) return { id: '' };
+  const urlMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  const candidate = urlMatch ? urlMatch[1] : trimmed;
+  if (candidate.startsWith('AKfycb') || trimmed.includes('script.google.com')) {
+    return {
+      id: '',
+      error:
+        'That is a Google Apps Script Deployment ID, not a Spreadsheet ID. Paste it under Apps Script Webhook, or paste the ID from docs.google.com/spreadsheets/d/<ID>.',
+    };
+  }
+  if (!/^[a-zA-Z0-9-_]+$/.test(candidate)) {
+    return { id: '', error: 'Invalid Google Spreadsheet ID format' };
+  }
+  return { id: candidate };
+}
+
 interface SheetAppendInstruction {
   tab: string;
   headers: string[];
   row: (string | number | boolean)[];
+  upsertKey?: string;
 }
 
 async function relayToAppsScript(
@@ -245,16 +267,32 @@ async function relayToAppsScript(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action,
+        tab: sheetName,
         sheet: sheetName,
         timestamp: new Date().toISOString(),
         data: payload,
         appends: appendInstructions || [],
       }),
     });
+    const textBody = await response.text();
+    let scriptOk = response.ok;
+    let scriptError: string | undefined;
+    try {
+      const parsed = JSON.parse(textBody) as { ok?: boolean; error?: string };
+      if (parsed && parsed.ok === false) {
+        scriptOk = false;
+        scriptError = parsed.error || 'Apps Script returned ok: false';
+      }
+    } catch {
+      if (textBody.toLowerCase().includes('<html') && textBody.toLowerCase().includes('error')) {
+        scriptOk = false;
+        scriptError = 'Apps Script returned an HTML error page';
+      }
+    }
     stored.lastRelayAt = new Date().toISOString();
-    stored.lastRelayStatus = response.ok ? `Delivered (${response.status})` : `Error (${response.status})`;
+    stored.lastRelayStatus = scriptOk ? `Delivered (${response.status})` : `Error (${scriptError || response.status})`;
     saveSheetsConfig(stored);
-    return { relayed: response.ok, status: response.status };
+    return { relayed: scriptOk, status: response.status, error: scriptError };
   } catch (err) {
     stored.lastRelayAt = new Date().toISOString();
     stored.lastRelayStatus = 'Connection failed';
@@ -392,12 +430,12 @@ async function startServer() {
       current.appsScriptUrl = trimmed;
     }
     if (typeof req.body.spreadsheetId === 'string') {
-      const sid = sanitizeText(req.body.spreadsheetId, 120);
-      if (sid && !/^[a-zA-Z0-9-_]+$/.test(sid)) {
-        res.status(400).json({ error: 'Invalid Google Spreadsheet ID format' });
+      const parsedId = extractSpreadsheetId(req.body.spreadsheetId);
+      if (parsedId.error) {
+        res.status(400).json({ error: parsedId.error });
         return;
       }
-      current.spreadsheetId = sid;
+      current.spreadsheetId = parsedId.id;
     }
     saveSheetsConfig(current);
     res.json({
@@ -445,8 +483,32 @@ async function startServer() {
       item.description = sanitizeText(req.body.description, 260);
     }
     saveDb(db);
-    await relayToAppsScript('UPDATE_MENU', 'Menu Details', item);
-    res.json({ item, analytics: computeAnalytics(db) });
+    const appendRows: SheetAppendInstruction[] = [
+      {
+        tab: 'Menu Details',
+        headers: SHEET_HEADERS['Menu Details'],
+        upsertKey: item.id,
+        row: [
+          item.id,
+          item.name,
+          item.category,
+          item.price,
+          item.spiceLevel,
+          item.prepMinutes,
+          item.dietary,
+          item.available ? 'Yes' : 'No',
+          item.signature ? 'Yes' : 'No',
+          item.description,
+        ],
+      },
+    ];
+    const relay = await relayToAppsScript('UPDATE_MENU', 'Menu Details', item, appendRows);
+    res.json({
+      item,
+      analytics: computeAnalytics(db),
+      sheetAppends: appendRows,
+      appsScriptRelayed: relay.relayed,
+    });
   });
 
   app.post('/api/menu', async (req: Request, res: Response) => {
@@ -478,6 +540,7 @@ async function startServer() {
       {
         tab: 'Menu Details',
         headers: SHEET_HEADERS['Menu Details'],
+        upsertKey: newItem.id,
         row: [
           newItem.id,
           newItem.name,
@@ -492,8 +555,12 @@ async function startServer() {
         ],
       },
     ];
-    await relayToAppsScript('ADD_MENU', 'Menu Details', newItem, appendRows);
-    res.status(201).json({ item: newItem, sheetAppends: appendRows });
+    const relay = await relayToAppsScript('ADD_MENU', 'Menu Details', newItem, appendRows);
+    res.status(201).json({
+      item: newItem,
+      sheetAppends: appendRows,
+      appsScriptRelayed: relay.relayed,
+    });
   });
 
   app.post('/api/customers', async (req: Request, res: Response) => {
@@ -522,6 +589,7 @@ async function startServer() {
       {
         tab: 'Customer Details',
         headers: SHEET_HEADERS['Customer Details'],
+        upsertKey: newCustomer.id,
         row: [
           newCustomer.id,
           newCustomer.name,
@@ -667,6 +735,7 @@ async function startServer() {
       {
         tab: 'Order Details',
         headers: SHEET_HEADERS['Order Details'],
+        upsertKey: order.id,
         row: [
           order.id,
           order.orderNumber,
@@ -687,6 +756,7 @@ async function startServer() {
       {
         tab: 'Payments',
         headers: SHEET_HEADERS.Payments,
+        upsertKey: payment.id,
         row: [
           payment.id,
           payment.orderId,
@@ -702,6 +772,7 @@ async function startServer() {
       {
         tab: 'Customer Details',
         headers: SHEET_HEADERS['Customer Details'],
+        upsertKey: customerRecord.id,
         row: [
           customerRecord.id,
           customerRecord.name,
@@ -712,6 +783,20 @@ async function startServer() {
           customerRecord.totalSpent,
           customerRecord.favoriteDish,
           customerRecord.joinedAt,
+        ],
+      },
+      {
+        tab: 'Daily Sales',
+        headers: SHEET_HEADERS['Daily Sales'],
+        upsertKey: todaySales.date,
+        row: [
+          todaySales.date,
+          todaySales.totalOrders,
+          todaySales.grossRevenue,
+          todaySales.dineInRevenue,
+          todaySales.takeawayRevenue,
+          todaySales.topCategory,
+          todaySales.avgOrderValue,
         ],
       },
     ];
@@ -739,14 +824,64 @@ async function startServer() {
       return;
     }
     order.status = nextStatus;
+    let updatedPayment: PaymentRecord | undefined;
     if (nextStatus === 'Served' && order.paymentStatus === 'Pending') {
       order.paymentStatus = 'Paid';
       const pmt = db.payments.find((p) => p.orderId === order.id);
-      if (pmt) pmt.status = 'Paid';
+      if (pmt) {
+        pmt.status = 'Paid';
+        updatedPayment = pmt;
+      }
     }
     saveDb(db);
-    await relayToAppsScript('UPDATE_ORDER_STATUS', 'Order Details', order);
-    res.json({ order, analytics: computeAnalytics(db) });
+    const sheetAppends: SheetAppendInstruction[] = [
+      {
+        tab: 'Order Details',
+        headers: SHEET_HEADERS['Order Details'],
+        upsertKey: order.id,
+        row: [
+          order.id,
+          order.orderNumber,
+          order.customerName,
+          order.customerPhone,
+          order.serviceType,
+          order.tableOrAddress,
+          order.items.map((i) => `${i.name} x${i.quantity}`).join(', '),
+          order.subtotal,
+          order.tax,
+          order.total,
+          order.status,
+          order.paymentMethod,
+          order.paymentStatus,
+          order.createdAt,
+        ],
+      },
+    ];
+    if (updatedPayment) {
+      sheetAppends.push({
+        tab: 'Payments',
+        headers: SHEET_HEADERS.Payments,
+        upsertKey: updatedPayment.id,
+        row: [
+          updatedPayment.id,
+          updatedPayment.orderId,
+          updatedPayment.orderNumber,
+          updatedPayment.customerName,
+          updatedPayment.amount,
+          updatedPayment.method,
+          updatedPayment.status,
+          updatedPayment.transactionRef,
+          updatedPayment.timestamp,
+        ],
+      });
+    }
+    const relay = await relayToAppsScript('UPDATE_ORDER_STATUS', 'Order Details', order, sheetAppends);
+    res.json({
+      order,
+      analytics: computeAnalytics(db),
+      sheetAppends,
+      appsScriptRelayed: relay.relayed,
+    });
   });
 
   app.patch('/api/inventory/:id', async (req: Request, res: Response) => {
@@ -764,8 +899,30 @@ async function startServer() {
     item.stockQty = Math.round(qty * 10) / 10;
     item.lastUpdated = new Date().toISOString().slice(0, 10);
     saveDb(db);
-    await relayToAppsScript('UPDATE_INVENTORY', 'Inventory Details', item);
-    res.json({ item, analytics: computeAnalytics(db) });
+    const sheetAppends: SheetAppendInstruction[] = [
+      {
+        tab: 'Inventory Details',
+        headers: SHEET_HEADERS['Inventory Details'],
+        upsertKey: item.id,
+        row: [
+          item.id,
+          item.ingredient,
+          item.category,
+          item.stockQty,
+          item.unit,
+          item.reorderLevel,
+          item.supplier,
+          item.lastUpdated,
+        ],
+      },
+    ];
+    const relay = await relayToAppsScript('UPDATE_INVENTORY', 'Inventory Details', item, sheetAppends);
+    res.json({
+      item,
+      analytics: computeAnalytics(db),
+      sheetAppends,
+      appsScriptRelayed: relay.relayed,
+    });
   });
 
   app.post('/api/staff', async (req: Request, res: Response) => {
@@ -794,14 +951,19 @@ async function startServer() {
       {
         tab: 'Staff Details',
         headers: SHEET_HEADERS['Staff Details'],
+        upsertKey: staff.id,
         row: [staff.id, staff.name, staff.role, staff.station, staff.shift, staff.phone, staff.status, staff.joinedAt],
       },
     ];
-    await relayToAppsScript('ADD_STAFF', 'Staff Details', staff, appendRows);
-    res.status(201).json({ staff, sheetAppends: appendRows });
+    const relay = await relayToAppsScript('ADD_STAFF', 'Staff Details', staff, appendRows);
+    res.status(201).json({
+      staff,
+      sheetAppends: appendRows,
+      appsScriptRelayed: relay.relayed,
+    });
   });
 
-  app.patch('/api/staff/:id', (req: Request, res: Response) => {
+  app.patch('/api/staff/:id', async (req: Request, res: Response) => {
     const db = ensureDb();
     const staff = db.staff.find((s) => s.id === req.params.id);
     if (!staff) {
@@ -812,7 +974,20 @@ async function startServer() {
       staff.status = req.body.status;
     }
     saveDb(db);
-    res.json({ staff });
+    const sheetAppends: SheetAppendInstruction[] = [
+      {
+        tab: 'Staff Details',
+        headers: SHEET_HEADERS['Staff Details'],
+        upsertKey: staff.id,
+        row: [staff.id, staff.name, staff.role, staff.station, staff.shift, staff.phone, staff.status, staff.joinedAt],
+      },
+    ];
+    const relay = await relayToAppsScript('UPDATE_STAFF', 'Staff Details', staff, sheetAppends);
+    res.json({
+      staff,
+      sheetAppends,
+      appsScriptRelayed: relay.relayed,
+    });
   });
 
   app.post('/api/reservations', async (req: Request, res: Response) => {
@@ -876,6 +1051,7 @@ async function startServer() {
       {
         tab: 'Reservations',
         headers: SHEET_HEADERS.Reservations,
+        upsertKey: reservation.id,
         row: [
           reservation.id,
           reservation.bookingRef,
@@ -896,6 +1072,7 @@ async function startServer() {
       sheetAppends.push({
         tab: 'Customer Details',
         headers: SHEET_HEADERS['Customer Details'],
+        upsertKey: customerAdded.id,
         row: [
           customerAdded.id,
           customerAdded.name,
@@ -919,7 +1096,7 @@ async function startServer() {
     });
   });
 
-  app.patch('/api/reservations/:id', (req: Request, res: Response) => {
+  app.patch('/api/reservations/:id', async (req: Request, res: Response) => {
     const db = ensureDb();
     const reservation = db.reservations.find((r) => r.id === req.params.id);
     if (!reservation) {
@@ -930,7 +1107,34 @@ async function startServer() {
       reservation.status = req.body.status;
     }
     saveDb(db);
-    res.json({ reservation, analytics: computeAnalytics(db) });
+    const sheetAppends: SheetAppendInstruction[] = [
+      {
+        tab: 'Reservations',
+        headers: SHEET_HEADERS.Reservations,
+        upsertKey: reservation.id,
+        row: [
+          reservation.id,
+          reservation.bookingRef,
+          reservation.guestName,
+          reservation.phone,
+          reservation.email,
+          reservation.date,
+          reservation.timeSlot,
+          reservation.partySize,
+          reservation.seatingPreference,
+          reservation.specialRequests,
+          reservation.status,
+          reservation.createdAt,
+        ],
+      },
+    ];
+    const relay = await relayToAppsScript('UPDATE_RESERVATION', 'Reservations', reservation, sheetAppends);
+    res.json({
+      reservation,
+      analytics: computeAnalytics(db),
+      sheetAppends,
+      appsScriptRelayed: relay.relayed,
+    });
   });
 
   app.post('/api/enquiries', async (req: Request, res: Response) => {
@@ -966,6 +1170,7 @@ async function startServer() {
       {
         tab: 'Customer Enquiries',
         headers: SHEET_HEADERS['Customer Enquiries'],
+        upsertKey: enquiry.id,
         row: [
           enquiry.id,
           enquiry.name,
@@ -989,7 +1194,7 @@ async function startServer() {
     });
   });
 
-  app.patch('/api/enquiries/:id', (req: Request, res: Response) => {
+  app.patch('/api/enquiries/:id', async (req: Request, res: Response) => {
     const db = ensureDb();
     const enquiry = db.enquiries.find((e) => e.id === req.params.id);
     if (!enquiry) {
@@ -1000,7 +1205,32 @@ async function startServer() {
       enquiry.status = req.body.status;
     }
     saveDb(db);
-    res.json({ enquiry, analytics: computeAnalytics(db) });
+    const sheetAppends: SheetAppendInstruction[] = [
+      {
+        tab: 'Customer Enquiries',
+        headers: SHEET_HEADERS['Customer Enquiries'],
+        upsertKey: enquiry.id,
+        row: [
+          enquiry.id,
+          enquiry.name,
+          enquiry.email,
+          enquiry.phone,
+          enquiry.enquiryType,
+          enquiry.guests,
+          enquiry.eventDate,
+          enquiry.message,
+          enquiry.status,
+          enquiry.createdAt,
+        ],
+      },
+    ];
+    const relay = await relayToAppsScript('UPDATE_ENQUIRY', 'Customer Enquiries', enquiry, sheetAppends);
+    res.json({
+      enquiry,
+      analytics: computeAnalytics(db),
+      sheetAppends,
+      appsScriptRelayed: relay.relayed,
+    });
   });
 
   app.post('/api/feedback', async (req: Request, res: Response) => {
@@ -1028,6 +1258,7 @@ async function startServer() {
       {
         tab: 'Feedback',
         headers: SHEET_HEADERS.Feedback,
+        upsertKey: entry.id,
         row: [
           entry.id,
           entry.guestName,
@@ -1140,10 +1371,11 @@ async function startServer() {
       return;
     }
 
-    const spreadsheetId = sanitizeText(req.body.spreadsheetId, 120);
+    const parsedId = extractSpreadsheetId(req.body.spreadsheetId);
+    const spreadsheetId = parsedId.id;
     const appends = Array.isArray(req.body.appends) ? (req.body.appends as SheetAppendInstruction[]) : [];
-    if (!spreadsheetId || !/^[a-zA-Z0-9-_]+$/.test(spreadsheetId)) {
-      res.status(400).json({ error: 'Valid Google Spreadsheet ID is required' });
+    if (!spreadsheetId || parsedId.error) {
+      res.status(400).json({ error: parsedId.error || 'Valid Google Spreadsheet ID is required' });
       return;
     }
     if (appends.length === 0) {
@@ -1170,6 +1402,7 @@ async function startServer() {
       );
 
       for (const item of appends) {
+        let updatedInPlace = false;
         if (!existingTitles.has(item.tab)) {
           await fetch(
             `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
@@ -1195,26 +1428,78 @@ async function startServer() {
               body: JSON.stringify({ values: [item.headers] }),
             }
           );
+          existingTitles.add(item.tab);
+        } else {
+          // Ensure header row exists and check if upsertKey matches an existing row in Column A
+          const colARes = await fetch(
+            `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`'${item.tab}'!A:A`)}`,
+            { headers: { Authorization: authHeader } }
+          );
+          if (colARes.ok) {
+            const colAData = (await colARes.json()) as { values?: string[][] };
+            const rowsA = colAData.values || [];
+            if (rowsA.length === 0 && Array.isArray(item.headers) && item.headers.length > 0) {
+              await fetch(
+                `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`'${item.tab}'!A1`)}?valueInputOption=USER_ENTERED`,
+                {
+                  method: 'PUT',
+                  headers: {
+                    Authorization: authHeader,
+                    'Content-Type': 'application/json',
+                  },
+                  body: JSON.stringify({ values: [item.headers] }),
+                }
+              );
+            } else if (item.upsertKey) {
+              const matchIndex = rowsA.findIndex(
+                (r, idx) => idx > 0 && String(r[0] || '').trim() === item.upsertKey
+              );
+              if (matchIndex !== -1) {
+                const rowNumber = matchIndex + 1;
+                const updateRes = await fetch(
+                  `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`'${item.tab}'!A${rowNumber}`)}?valueInputOption=USER_ENTERED`,
+                  {
+                    method: 'PUT',
+                    headers: {
+                      Authorization: authHeader,
+                      'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ values: [item.row] }),
+                  }
+                );
+                if (!updateRes.ok) {
+                  const errBody = (await updateRes.json()) as { error?: { message?: string } };
+                  res.status(updateRes.status).json({
+                    error: errBody.error?.message || `Failed to update row in ${item.tab}`,
+                  });
+                  return;
+                }
+                updatedInPlace = true;
+              }
+            }
+          }
         }
 
-        const appendRes = await fetch(
-          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`'${item.tab}'!A1`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: authHeader,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ values: [item.row] }),
-          }
-        );
+        if (!updatedInPlace) {
+          const appendRes = await fetch(
+            `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`'${item.tab}'!A1`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: authHeader,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ values: [item.row] }),
+            }
+          );
 
-        if (!appendRes.ok) {
-          const errBody = (await appendRes.json()) as { error?: { message?: string } };
-          res.status(appendRes.status).json({
-            error: errBody.error?.message || `Failed to append row to ${item.tab}`,
-          });
-          return;
+          if (!appendRes.ok) {
+            const errBody = (await appendRes.json()) as { error?: { message?: string } };
+            res.status(appendRes.status).json({
+              error: errBody.error?.message || `Failed to append row to ${item.tab}`,
+            });
+            return;
+          }
         }
       }
 
@@ -1234,9 +1519,10 @@ async function startServer() {
       return;
     }
 
-    const spreadsheetId = sanitizeText(req.body.spreadsheetId, 120);
-    if (!spreadsheetId || !/^[a-zA-Z0-9-_]+$/.test(spreadsheetId)) {
-      res.status(400).json({ error: 'Valid Google Spreadsheet ID is required' });
+    const parsedId = extractSpreadsheetId(req.body.spreadsheetId);
+    const spreadsheetId = parsedId.id;
+    if (!spreadsheetId || parsedId.error) {
+      res.status(400).json({ error: parsedId.error || 'Valid Google Spreadsheet ID is required' });
       return;
     }
 
@@ -1341,9 +1627,10 @@ async function startServer() {
       return;
     }
 
-    const spreadsheetId = sanitizeText(req.body.spreadsheetId, 120);
-    if (!spreadsheetId || !/^[a-zA-Z0-9-_]+$/.test(spreadsheetId)) {
-      res.status(400).json({ error: 'Valid Google Spreadsheet ID is required' });
+    const parsedId = extractSpreadsheetId(req.body.spreadsheetId);
+    const spreadsheetId = parsedId.id;
+    if (!spreadsheetId || parsedId.error) {
+      res.status(400).json({ error: parsedId.error || 'Valid Google Spreadsheet ID is required' });
       return;
     }
 

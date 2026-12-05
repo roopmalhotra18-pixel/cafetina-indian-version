@@ -51,10 +51,10 @@ function makeItem(
   prepMinutes: number,
   dietary: MenuItem['dietary'] = 'Veg · Contains Dairy',
   signature = false,
-  imageUrl?: string,
-  imagePosition = 'center center',
-  imageScale = 1,
-  imageOrigin = '50% 50%'
+  _legacyUrl?: string,
+  _legacyPos?: string,
+  _legacyScale?: number,
+  _legacyOrigin?: string
 ): MenuItem {
   return {
     id,
@@ -67,10 +67,10 @@ function makeItem(
     available: true,
     signature,
     dietary,
-    imageUrl: imageUrl || CATEGORY_IMAGES[category],
-    imagePosition,
-    imageScale,
-    imageOrigin,
+    imageUrl: `/src/assets/images/dishes/${id}.jpg`,
+    imagePosition: 'center center',
+    imageScale: 1,
+    imageOrigin: '50% 50%',
   };
 }
 

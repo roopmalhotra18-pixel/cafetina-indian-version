@@ -44,6 +44,7 @@ export function CartDrawer({
     .map(([id, qty]) => ({ item: menuMap.get(id), qty }))
     .filter((entry): entry is { item: MenuItem; qty: number } => Boolean(entry.item));
 
+  const showReceipt = Boolean(confirmedOrder) && lines.length === 0;
   const subtotal = lines.reduce((sum, l) => sum + l.item.price * l.qty, 0);
   const tax = Math.round(subtotal * 0.05);
   const total = subtotal + tax;
@@ -52,7 +53,11 @@ export function CartDrawer({
     e.preventDefault();
     setError(null);
     if (!customerName.trim() || !customerPhone.trim()) {
-      setError('Please enter your name and phone number.');
+      setError('Please enter your Full Name and Phone Number to place this order.');
+      return;
+    }
+    if (serviceType === 'Delivery' && !tableOrAddress.trim()) {
+      setError('Please enter your delivery street address.');
       return;
     }
     if (lines.length === 0) {
@@ -115,6 +120,7 @@ export function CartDrawer({
             type="button"
             onClick={() => {
               setConfirmedOrder(null);
+              setError(null);
               onClose();
             }}
             aria-label="Close Order Bag"
@@ -125,7 +131,7 @@ export function CartDrawer({
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5">
-          {confirmedOrder ? (
+          {showReceipt && confirmedOrder ? (
             <div className="rounded-xl border border-[#4F6339]/30 bg-white p-6">
               <div className="flex items-center gap-2 text-[#4F6339]">
                 <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
@@ -174,7 +180,7 @@ export function CartDrawer({
               </p>
             </div>
           ) : (
-            <form id="cafetina-checkout-form" onSubmit={handleCheckout} className="space-y-6">
+            <form id="cafetina-checkout-form" noValidate onSubmit={handleCheckout} className="space-y-6">
               <div className="space-y-3">
                 {lines.map(({ item, qty }) => (
                   <div
@@ -306,8 +312,13 @@ export function CartDrawer({
           )}
         </div>
 
-        {lines.length > 0 && !confirmedOrder && (
+        {lines.length > 0 && !showReceipt && (
           <div className="border-t border-[#181614]/12 bg-white px-6 py-4">
+            {error && (
+              <p role="alert" className="mb-3 rounded-lg bg-[#C63D2F]/10 px-3 py-2 text-xs font-medium text-[#C63D2F]">
+                {error}
+              </p>
+            )}
             <div className="space-y-1.5 text-xs text-[#181614]/75">
               <div className="flex justify-between">
                 <span>Subtotal</span>

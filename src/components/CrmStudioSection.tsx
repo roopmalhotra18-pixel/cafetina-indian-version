@@ -27,6 +27,7 @@ import type {
   DashboardAnalytics,
   EnquiryRecord,
   MenuCategory,
+  OrderRecord,
   OrderStatus,
   ReservationRecord,
   StaffRecord,
@@ -49,32 +50,56 @@ const APPS_SCRIPT_CODE_GS = `/**
  * CAFETINA — Automatic Google Sheets Webhook Receiver
  * Deploy as Web App: Execute as "Me", Who has access: "Anyone"
  */
+function doGet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ContentService
+    .createTextOutput(JSON.stringify({
+      ok: true,
+      service: 'CAFETINA CRM Apps Script Webhook',
+      spreadsheetTitle: ss.getName(),
+      tabs: ss.getSheets().map(function (s) { return s.getName(); }),
+      timestamp: new Date().toISOString()
+    }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function upsertSheetRow_(ss, tabName, headers, row, upsertKey) {
+  var sheet = ss.getSheetByName(tabName) || ss.insertSheet(tabName);
+  if (sheet.getLastRow() === 0 && Array.isArray(headers) && headers.length > 0) {
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+  }
+  if (upsertKey && sheet.getLastRow() > 1) {
+    var colA = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
+    for (var i = 0; i < colA.length; i++) {
+      if (String(colA[i][0]).trim() === String(upsertKey).trim()) {
+        sheet.getRange(i + 2, 1, 1, row.length).setValues([row]);
+        return;
+      }
+    }
+  }
+  sheet.appendRow(row);
+}
+
 function doPost(e) {
   try {
     var payload = JSON.parse(e.postData.contents || '{}');
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var action = String(payload.action || 'append').toLowerCase();
+    var tab = payload.tab || payload.sheet || 'Customer Enquiries';
 
-    // 1. Live customer form submissions (Orders, Reservations, Enquiries, Feedback)
-    if (Array.isArray(payload.appends)) {
+    // 1. Live customer & CRM submissions (Orders, Reservations, Enquiries, Feedback, Status Updates)
+    if (Array.isArray(payload.appends) && payload.appends.length > 0) {
       payload.appends.forEach(function (item) {
         if (!item.tab || !Array.isArray(item.row)) return;
-        var sheet = ss.getSheetByName(item.tab);
-        if (!sheet) {
-          sheet = ss.insertSheet(item.tab);
-          if (Array.isArray(item.headers) && item.headers.length > 0) {
-            sheet.appendRow(item.headers);
-            sheet.getRange(1, 1, 1, item.headers.length).setFontWeight('bold');
-          }
-        } else if (sheet.getLastRow() === 0 && Array.isArray(item.headers)) {
-          sheet.appendRow(item.headers);
-          sheet.getRange(1, 1, 1, item.headers.length).setFontWeight('bold');
-        }
-        sheet.appendRow(item.row);
+        upsertSheetRow_(ss, item.tab, item.headers, item.row, item.upsertKey);
       });
+    } else if (Array.isArray(payload.row)) {
+      upsertSheetRow_(ss, tab, payload.headers, payload.row, payload.upsertKey);
     }
 
     // 2. Full 10-Tab CRM Snapshot Sync
-    if (payload.action === 'FULL_SYNC' && payload.data && typeof payload.data === 'object') {
+    if (action === 'full_sync' && payload.data && typeof payload.data === 'object') {
       Object.keys(payload.data).forEach(function (tabName) {
         var rows = payload.data[tabName];
         if (!Array.isArray(rows) || rows.length === 0) return;
@@ -86,7 +111,7 @@ function doPost(e) {
     }
 
     return ContentService
-      .createTextOutput(JSON.stringify({ ok: true, action: payload.action || 'APPEND' }))
+      .createTextOutput(JSON.stringify({ ok: true, action: action, tab: tab }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService
@@ -155,6 +180,17 @@ export function CrmStudioSection({
   const [copiedScript, setCopiedScript] = useState(false);
 
   // Inline creation forms
+  const [newOrder, setNewOrder] = useState({
+    customerName: '',
+    customerPhone: '',
+    serviceType: 'Dine-In' as OrderRecord['serviceType'],
+    tableOrAddress: 'Table 04 · Courtyard',
+    paymentMethod: 'UPI' as OrderRecord['paymentMethod'],
+    selectedItemId: 'ind-01',
+    selectedQty: 1,
+  });
+  const [newOrderLines, setNewOrderLines] = useState<{ menuItemId: string; quantity: number }[]>([]);
+  const [creatingOrder, setCreatingOrder] = useState(false);
   const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', email: '' });
   const [newStaff, setNewStaff] = useState({
     name: '',
@@ -168,6 +204,31 @@ export function CrmStudioSection({
     category: 'Indian Food' as MenuCategory,
     price: 240,
     description: '',
+  });
+  const [newReservation, setNewReservation] = useState({
+    guestName: '',
+    phone: '',
+    email: '',
+    date: new Date().toISOString().slice(0, 10),
+    timeSlot: '19:30',
+    partySize: 4,
+    seatingPreference: 'Courtyard' as ReservationRecord['seatingPreference'],
+    specialRequests: '',
+  });
+  const [newEnquiry, setNewEnquiry] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    enquiryType: 'Private Dining' as EnquiryRecord['enquiryType'],
+    guests: 20,
+    eventDate: new Date().toISOString().slice(0, 10),
+    message: '',
+  });
+  const [newFeedback, setNewFeedback] = useState({
+    guestName: '',
+    rating: 5,
+    favoriteDish: 'Masala Chai',
+    comment: '',
   });
   const [editingPrices, setEditingPrices] = useState<Record<string, string>>({});
 
@@ -420,73 +481,6 @@ export function CrmStudioSection({
     }
   };
 
-  // CRM mutation helpers
-  const updateOrderStatus = async (orderId: string, status: OrderStatus) => {
-    const res = await fetch(`/api/orders/${orderId}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
-      await fetchCrmAll();
-      setStatusNotice(`Order updated to ${status}.`);
-    }
-  };
-
-  const updateMenuPriceOrAvail = async (
-    id: string,
-    patch: { price?: number; available?: boolean }
-  ) => {
-    const res = await fetch(`/api/menu/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      await fetchCrmAll();
-      onMenuUpdated();
-      setStatusNotice('Menu item updated.');
-    }
-  };
-
-  const updateInventoryQty = async (id: string, nextQty: number) => {
-    const res = await fetch(`/api/inventory/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ stockQty: Math.max(0, nextQty) }),
-    });
-    if (res.ok) {
-      await fetchCrmAll();
-    }
-  };
-
-  const updateReservationStatus = async (id: string, status: ReservationRecord['status']) => {
-    const res = await fetch(`/api/reservations/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) await fetchCrmAll();
-  };
-
-  const updateEnquiryStatus = async (id: string, status: EnquiryRecord['status']) => {
-    const res = await fetch(`/api/enquiries/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) await fetchCrmAll();
-  };
-
-  const updateStaffStatus = async (id: string, status: StaffRecord['status']) => {
-    const res = await fetch(`/api/staff/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) await fetchCrmAll();
-  };
-
   const appendToActiveSheetIfEnabled = async (appends?: SheetAppendInstruction[]) => {
     const token = getSheetsAccessToken();
     if (!autoAppendEnabled || !token || !spreadsheetId.trim() || !appends || appends.length === 0) {
@@ -507,6 +501,135 @@ export function CrmStudioSection({
     }
   };
 
+  // CRM mutation helpers
+  const updateOrderStatus = async (orderId: string, status: OrderStatus) => {
+    const res = await fetch(`/api/orders/${orderId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
+      const apiSynced = await appendToActiveSheetIfEnabled(data.sheetAppends);
+      await fetchCrmAll();
+      setStatusNotice(
+        apiSynced || data.appsScriptRelayed
+          ? `Order updated to ${status} and synced to Google Sheets.`
+          : `Order updated to ${status}.`
+      );
+    }
+  };
+
+  const updateMenuPriceOrAvail = async (
+    id: string,
+    patch: { price?: number; available?: boolean }
+  ) => {
+    const res = await fetch(`/api/menu/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
+      const apiSynced = await appendToActiveSheetIfEnabled(data.sheetAppends);
+      await fetchCrmAll();
+      onMenuUpdated();
+      setStatusNotice(
+        apiSynced || data.appsScriptRelayed
+          ? 'Menu item updated and synced to Google Sheets.'
+          : 'Menu item updated.'
+      );
+    }
+  };
+
+  const updateInventoryQty = async (id: string, nextQty: number) => {
+    const res = await fetch(`/api/inventory/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stockQty: Math.max(0, nextQty) }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
+      const apiSynced = await appendToActiveSheetIfEnabled(data.sheetAppends);
+      await fetchCrmAll();
+      if (apiSynced || data.appsScriptRelayed) {
+        setStatusNotice('Inventory quantity updated and synced to Google Sheets.');
+      }
+    }
+  };
+
+  const updateReservationStatus = async (id: string, status: ReservationRecord['status']) => {
+    const res = await fetch(`/api/reservations/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
+      const apiSynced = await appendToActiveSheetIfEnabled(data.sheetAppends);
+      await fetchCrmAll();
+      setStatusNotice(
+        apiSynced || data.appsScriptRelayed
+          ? `Reservation status updated to ${status} and synced to Google Sheets.`
+          : `Reservation status updated to ${status}.`
+      );
+    }
+  };
+
+  const updateEnquiryStatus = async (id: string, status: EnquiryRecord['status']) => {
+    const res = await fetch(`/api/enquiries/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
+      const apiSynced = await appendToActiveSheetIfEnabled(data.sheetAppends);
+      await fetchCrmAll();
+      setStatusNotice(
+        apiSynced || data.appsScriptRelayed
+          ? `Enquiry status updated to ${status} and synced to Google Sheets.`
+          : `Enquiry status updated to ${status}.`
+      );
+    }
+  };
+
+  const updateStaffStatus = async (id: string, status: StaffRecord['status']) => {
+    const res = await fetch(`/api/staff/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
+      const apiSynced = await appendToActiveSheetIfEnabled(data.sheetAppends);
+      await fetchCrmAll();
+      setStatusNotice(
+        apiSynced || data.appsScriptRelayed
+          ? `Staff status updated to ${status} and synced to Google Sheets.`
+          : `Staff status updated to ${status}.`
+      );
+    }
+  };
+
   const handleAddCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCustomer.name.trim() || !newCustomer.phone.trim()) return;
@@ -516,13 +639,16 @@ export function CrmStudioSection({
       body: JSON.stringify(newCustomer),
     });
     if (res.ok) {
-      const data = (await res.json()) as { sheetAppends?: SheetAppendInstruction[] };
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
       const synced = await appendToActiveSheetIfEnabled(data.sheetAppends);
       setNewCustomer({ name: '', phone: '', email: '' });
       await fetchCrmAll();
       setStatusNotice(
-        synced
-          ? 'Customer added to Customer Details and appended to Google Sheets.'
+        synced || data.appsScriptRelayed
+          ? 'Customer added to Customer Details and synced to Google Sheets.'
           : 'Customer added to Customer Details.'
       );
     }
@@ -537,7 +663,10 @@ export function CrmStudioSection({
       body: JSON.stringify(newStaff),
     });
     if (res.ok) {
-      const data = (await res.json()) as { sheetAppends?: SheetAppendInstruction[] };
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
       const synced = await appendToActiveSheetIfEnabled(data.sheetAppends);
       setNewStaff({
         name: '',
@@ -548,8 +677,8 @@ export function CrmStudioSection({
       });
       await fetchCrmAll();
       setStatusNotice(
-        synced
-          ? 'Staff member added and appended to Google Sheets.'
+        synced || data.appsScriptRelayed
+          ? 'Staff member added and synced to Google Sheets.'
           : 'Staff member added.'
       );
     }
@@ -564,16 +693,178 @@ export function CrmStudioSection({
       body: JSON.stringify(newMenuDish),
     });
     if (res.ok) {
-      const data = (await res.json()) as { sheetAppends?: SheetAppendInstruction[] };
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
       const synced = await appendToActiveSheetIfEnabled(data.sheetAppends);
       setNewMenuDish({ name: '', category: 'Indian Food', price: 240, description: '' });
       await fetchCrmAll();
       onMenuUpdated();
       setStatusNotice(
-        synced
-          ? 'New dish added to live CAFETINA menu and appended to Google Sheets.'
+        synced || data.appsScriptRelayed
+          ? 'New dish added to live CAFETINA menu and synced to Google Sheets.'
           : 'New dish added to live CAFETINA menu.'
       );
+    }
+  };
+
+  const handleAddCrmReservation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newReservation.guestName.trim() || !newReservation.phone.trim()) return;
+    const res = await fetch('/api/reservations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newReservation),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        reservation?: ReservationRecord;
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
+      const synced = await appendToActiveSheetIfEnabled(data.sheetAppends);
+      setNewReservation((prev) => ({
+        ...prev,
+        guestName: '',
+        phone: '',
+        email: '',
+        specialRequests: '',
+      }));
+      await fetchCrmAll();
+      onMenuUpdated();
+      setStatusNotice(
+        synced || data.appsScriptRelayed
+          ? `Reservation ${data.reservation?.bookingRef || ''} logged and synced directly to Google Sheets!`
+          : `Reservation ${data.reservation?.bookingRef || ''} logged.`
+      );
+    }
+  };
+
+  const handleAddCrmEnquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEnquiry.name.trim() || !newEnquiry.email.trim() || !newEnquiry.message.trim()) return;
+    const res = await fetch('/api/enquiries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newEnquiry),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
+      const synced = await appendToActiveSheetIfEnabled(data.sheetAppends);
+      setNewEnquiry((prev) => ({ ...prev, name: '', email: '', phone: '', message: '' }));
+      await fetchCrmAll();
+      onMenuUpdated();
+      setStatusNotice(
+        synced || data.appsScriptRelayed
+          ? 'Customer enquiry logged and synced directly to Google Sheets!'
+          : 'Customer enquiry logged.'
+      );
+    }
+  };
+
+  const handleAddCrmFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFeedback.guestName.trim() || !newFeedback.comment.trim()) return;
+    const res = await fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newFeedback),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+      };
+      const synced = await appendToActiveSheetIfEnabled(data.sheetAppends);
+      setNewFeedback({ guestName: '', rating: 5, favoriteDish: 'Masala Chai', comment: '' });
+      await fetchCrmAll();
+      onMenuUpdated();
+      setStatusNotice(
+        synced || data.appsScriptRelayed
+          ? 'Guest feedback published and synced directly to Google Sheets!'
+          : 'Guest feedback published.'
+      );
+    }
+  };
+
+  const handleAddOrderLine = () => {
+    const qty = Math.max(1, Math.min(25, Number(newOrder.selectedQty) || 1));
+    setNewOrderLines((prev) => {
+      const existing = prev.find((l) => l.menuItemId === newOrder.selectedItemId);
+      if (existing) {
+        return prev.map((l) =>
+          l.menuItemId === newOrder.selectedItemId
+            ? { ...l, quantity: Math.min(25, l.quantity + qty) }
+            : l
+        );
+      }
+      return [...prev, { menuItemId: newOrder.selectedItemId, quantity: qty }];
+    });
+  };
+
+  const handleCreateCrmOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusNotice(null);
+    if (!newOrder.customerName.trim() || !newOrder.customerPhone.trim()) {
+      setStatusNotice('Please enter Customer Name and Phone to create an order.');
+      return;
+    }
+    const itemsToSubmit =
+      newOrderLines.length > 0
+        ? newOrderLines
+        : [
+            {
+              menuItemId: newOrder.selectedItemId,
+              quantity: Math.max(1, Math.min(25, Number(newOrder.selectedQty) || 1)),
+            },
+          ];
+
+    setCreatingOrder(true);
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: newOrder.customerName.trim(),
+          customerPhone: newOrder.customerPhone.trim(),
+          serviceType: newOrder.serviceType,
+          tableOrAddress: newOrder.tableOrAddress.trim() || newOrder.serviceType,
+          paymentMethod: newOrder.paymentMethod,
+          items: itemsToSubmit,
+        }),
+      });
+      const data = (await res.json()) as {
+        order?: OrderRecord;
+        sheetAppends?: SheetAppendInstruction[];
+        appsScriptRelayed?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error || 'Could not create order.');
+      }
+      const apiSynced = await appendToActiveSheetIfEnabled(data.sheetAppends);
+      setNewOrder((prev) => ({
+        ...prev,
+        customerName: '',
+        customerPhone: '',
+        selectedQty: 1,
+      }));
+      setNewOrderLines([]);
+      await fetchCrmAll();
+      onMenuUpdated();
+      setStatusNotice(
+        apiSynced || data.appsScriptRelayed
+          ? `Order ${data.order.orderNumber} (₹${data.order.total}) added and synced directly to Google Sheets!`
+          : `Order ${data.order.orderNumber} (₹${data.order.total}) added to Order Details, Payments & Customer Details.`
+      );
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : 'Order creation failed.');
+    } finally {
+      setCreatingOrder(false);
     }
   };
 
@@ -724,10 +1015,20 @@ export function CrmStudioSection({
                 type="text"
                 value={spreadsheetId}
                 onChange={(e) => {
-                  setSpreadsheetId(e.target.value);
-                  onSpreadsheetIdChange(e.target.value);
+                  const raw = e.target.value;
+                  const trimmed = raw.trim();
+                  if (trimmed.startsWith('AKfycb') || trimmed.includes('script.google.com')) {
+                    setStatusNotice(
+                      'That looks like an Apps Script Deployment ID/URL. Paste it under Apps Script Webhook, or paste your Google Sheet URL (docs.google.com/spreadsheets/d/...).'
+                    );
+                    return;
+                  }
+                  const match = raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+                  const cleaned = match ? match[1] : raw;
+                  setSpreadsheetId(cleaned);
+                  onSpreadsheetIdChange(cleaned);
                 }}
-                placeholder="Paste existing Google Spreadsheet ID or create a new one"
+                placeholder="Paste Google Spreadsheet ID or full docs.google.com/spreadsheets/d/... URL"
                 className="min-w-[260px] flex-1 rounded-lg border border-[#181614]/20 bg-[#FAF6F0] px-3 py-2 font-mono text-xs text-[#181614] focus:border-[#D95D24] focus:outline-none"
               />
               {spreadsheetUrl && (
@@ -917,6 +1218,23 @@ export function CrmStudioSection({
             </div>
           )}
 
+          {webhookConfigured && !showAppsScriptBox && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#181614]/10 pt-3 text-xs">
+              <span className="font-medium text-[#4F6339]">
+                Google Apps Script Live Sync Active · Table Reservations, Orders, Payments, Enquiries, Feedback, Menu, Inventory, Staff &amp; Daily Sales sync automatically
+                {lastRelayStatus ? ` · ${lastRelayStatus}` : ''}
+              </span>
+              <button
+                type="button"
+                disabled={syncingSheets}
+                onClick={handleAppsScriptSync}
+                className="rounded-md bg-[#181614] px-3 py-1.5 text-[11px] font-semibold text-[#FAF6F0] hover:bg-[#D95D24] disabled:opacity-60 cursor-pointer"
+              >
+                Push All 10 Tabs to Sheet Now
+              </button>
+            </div>
+          )}
+
           {(statusNotice || lastAutoSyncNote) && (
             <div className="mt-3 space-y-1 text-xs font-medium text-[#4F6339]">
               {statusNotice && <p>{statusNotice}</p>}
@@ -1039,59 +1357,207 @@ export function CrmStudioSection({
               <div className="mt-5 overflow-x-auto">
                 {/* 1. ORDER DETAILS */}
                 {activeTab === 'Order Details' && (
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#181614]/12 text-[#181614]/60">
-                        <th className="py-2.5 pr-4 font-semibold">Order #</th>
-                        <th className="py-2.5 pr-4 font-semibold">Customer</th>
-                        <th className="py-2.5 pr-4 font-semibold">Service</th>
-                        <th className="py-2.5 pr-4 font-semibold">Items</th>
-                        <th className="py-2.5 pr-4 font-semibold text-right">Total</th>
-                        <th className="py-2.5 font-semibold">Kitchen Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#181614]/8">
-                      {filteredData.orders.map((o) => (
-                        <tr key={o.id} className="hover:bg-[#FAF6F0]/60">
-                          <td className="py-3 pr-4 font-mono font-semibold tabular-nums">
-                            {o.orderNumber}
-                          </td>
-                          <td className="py-3 pr-4">
-                            <div className="font-semibold">{o.customerName}</div>
-                            <div className="text-[#181614]/60">{o.customerPhone}</div>
-                          </td>
-                          <td className="py-3 pr-4">
-                            <div>{o.serviceType}</div>
-                            <div className="text-[#181614]/60">{o.tableOrAddress}</div>
-                          </td>
-                          <td className="py-3 pr-4 max-w-[240px]">
-                            {o.items.map((i) => `${i.name} x${i.quantity}`).join(', ')}
-                          </td>
-                          <td className="py-3 pr-4 text-right font-mono font-semibold tabular-nums">
-                            ₹{o.total}
-                          </td>
-                          <td className="py-3">
-                            <select
-                              value={o.status}
-                              onChange={(e) =>
-                                updateOrderStatus(o.id, e.target.value as OrderStatus)
-                              }
-                              aria-label={`Status for ${o.orderNumber}`}
-                              className="rounded-md border border-[#181614]/20 bg-[#FAF6F0] px-2.5 py-1.5 text-xs font-semibold focus:border-[#D95D24] focus:outline-none cursor-pointer"
-                            >
-                              {(['Pending', 'Preparing', 'Ready', 'Served', 'Cancelled'] as const).map(
-                                (st) => (
-                                  <option key={st} value={st}>
-                                    {st}
-                                  </option>
-                                )
-                              )}
-                            </select>
-                          </td>
+                  <div className="space-y-5">
+                    <form
+                      onSubmit={handleCreateCrmOrder}
+                      className="rounded-lg border border-[#181614]/12 bg-[#FAF6F0] p-4 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-[#181614]">
+                          Add Order (Updates Order Details, Payments, Customer Details &amp; Google Sheet)
+                        </p>
+                        <span className="font-mono text-[11px] text-[#4F6339]">
+                          Includes 5% GST automatically
+                        </span>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-5">
+                        <input
+                          type="text"
+                          required
+                          value={newOrder.customerName}
+                          onChange={(e) => setNewOrder({ ...newOrder, customerName: e.target.value })}
+                          placeholder="Customer Name *"
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="tel"
+                          required
+                          value={newOrder.customerPhone}
+                          onChange={(e) => setNewOrder({ ...newOrder, customerPhone: e.target.value })}
+                          placeholder="Phone *"
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <select
+                          value={newOrder.serviceType}
+                          onChange={(e) => {
+                            const st = e.target.value as OrderRecord['serviceType'];
+                            setNewOrder({
+                              ...newOrder,
+                              serviceType: st,
+                              tableOrAddress:
+                                st === 'Dine-In'
+                                  ? 'Table 04 · Courtyard'
+                                  : st === 'Takeaway'
+                                    ? 'Pickup Counter'
+                                    : '',
+                            });
+                          }}
+                          className="rounded-md border border-[#181614]/20 bg-white px-2.5 py-2 text-xs"
+                        >
+                          <option value="Dine-In">Dine-In</option>
+                          <option value="Takeaway">Takeaway</option>
+                          <option value="Delivery">Delivery</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={newOrder.tableOrAddress}
+                          onChange={(e) => setNewOrder({ ...newOrder, tableOrAddress: e.target.value })}
+                          placeholder="Table or Address"
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <select
+                          value={newOrder.paymentMethod}
+                          onChange={(e) =>
+                            setNewOrder({
+                              ...newOrder,
+                              paymentMethod: e.target.value as OrderRecord['paymentMethod'],
+                            })
+                          }
+                          className="rounded-md border border-[#181614]/20 bg-white px-2.5 py-2 text-xs"
+                        >
+                          <option value="UPI">UPI</option>
+                          <option value="Card">Card</option>
+                          <option value="Cash">Cash</option>
+                        </select>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-6 items-center">
+                        <select
+                          value={newOrder.selectedItemId}
+                          onChange={(e) => setNewOrder({ ...newOrder, selectedItemId: e.target.value })}
+                          className="sm:col-span-3 rounded-md border border-[#181614]/20 bg-white px-2.5 py-2 text-xs"
+                        >
+                          {crmData?.menu
+                            .filter((m) => m.available)
+                            .map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name} ({m.category}) — ₹{m.price}
+                              </option>
+                            ))}
+                        </select>
+                        <input
+                          type="number"
+                          min={1}
+                          max={25}
+                          value={newOrder.selectedQty}
+                          onChange={(e) =>
+                            setNewOrder({ ...newOrder, selectedQty: Number(e.target.value) })
+                          }
+                          aria-label="Order dish quantity"
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 font-mono text-xs tabular-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddOrderLine}
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs font-semibold text-[#181614] hover:bg-[#F1E9DC] cursor-pointer"
+                        >
+                          + Add Dish
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={creatingOrder}
+                          className="rounded-md bg-[#D95D24] px-3 py-2 text-xs font-semibold text-[#FAF6F0] hover:bg-[#c24f1b] disabled:opacity-60 cursor-pointer"
+                        >
+                          {creatingOrder ? 'Saving...' : 'Add Order & Sync'}
+                        </button>
+                      </div>
+
+                      {newOrderLines.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                          {newOrderLines.map((line) => {
+                            const dish = crmData?.menu.find((m) => m.id === line.menuItemId);
+                            return (
+                              <span
+                                key={line.menuItemId}
+                                className="inline-flex items-center gap-1.5 rounded-md border border-[#181614]/15 bg-white px-2.5 py-1"
+                              >
+                                <span>
+                                  {dish?.name || line.menuItemId} x{line.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setNewOrderLines((prev) =>
+                                      prev.filter((l) => l.menuItemId !== line.menuItemId)
+                                    )
+                                  }
+                                  className="text-[#C63D2F] font-semibold cursor-pointer"
+                                  aria-label={`Remove ${dish?.name || line.menuItemId}`}
+                                >
+                                  &times;
+                                </button>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </form>
+
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#181614]/12 text-[#181614]/60">
+                          <th className="py-2.5 pr-4 font-semibold">Order #</th>
+                          <th className="py-2.5 pr-4 font-semibold">Customer</th>
+                          <th className="py-2.5 pr-4 font-semibold">Service</th>
+                          <th className="py-2.5 pr-4 font-semibold">Items</th>
+                          <th className="py-2.5 pr-4 font-semibold text-right">Total</th>
+                          <th className="py-2.5 font-semibold">Kitchen Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-[#181614]/8">
+                        {filteredData.orders.map((o) => (
+                          <tr key={o.id} className="hover:bg-[#FAF6F0]/60">
+                            <td className="py-3 pr-4 font-mono font-semibold tabular-nums">
+                              {o.orderNumber}
+                            </td>
+                            <td className="py-3 pr-4">
+                              <div className="font-semibold">{o.customerName}</div>
+                              <div className="text-[#181614]/60">{o.customerPhone}</div>
+                            </td>
+                            <td className="py-3 pr-4">
+                              <div>{o.serviceType}</div>
+                              <div className="text-[#181614]/60">{o.tableOrAddress}</div>
+                            </td>
+                            <td className="py-3 pr-4 max-w-[240px]">
+                              {o.items.map((i) => `${i.name} x${i.quantity}`).join(', ')}
+                            </td>
+                            <td className="py-3 pr-4 text-right font-mono font-semibold tabular-nums">
+                              ₹{o.total}
+                            </td>
+                            <td className="py-3">
+                              <select
+                                value={o.status}
+                                onChange={(e) =>
+                                  updateOrderStatus(o.id, e.target.value as OrderStatus)
+                                }
+                                aria-label={`Status for ${o.orderNumber}`}
+                                className="rounded-md border border-[#181614]/20 bg-[#FAF6F0] px-2.5 py-1.5 text-xs font-semibold focus:border-[#D95D24] focus:outline-none cursor-pointer"
+                              >
+                                {(['Pending', 'Preparing', 'Ready', 'Served', 'Cancelled'] as const).map(
+                                  (st) => (
+                                    <option key={st} value={st}>
+                                      {st}
+                                    </option>
+                                  )
+                                )}
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
 
                 {/* 2. MENU DETAILS (Live Price & Availability Editor) */}
@@ -1293,56 +1759,133 @@ export function CrmStudioSection({
 
                 {/* 4. RESERVATIONS */}
                 {activeTab === 'Reservations' && (
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#181614]/12 text-[#181614]/60">
-                        <th className="py-2.5 pr-4 font-semibold">Ref</th>
-                        <th className="py-2.5 pr-4 font-semibold">Guest</th>
-                        <th className="py-2.5 pr-4 font-semibold">Schedule</th>
-                        <th className="py-2.5 pr-4 font-semibold text-right">Party</th>
-                        <th className="py-2.5 pr-4 font-semibold">Zone</th>
-                        <th className="py-2.5 font-semibold">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#181614]/8">
-                      {filteredData.reservations.map((r) => (
-                        <tr key={r.id} className="hover:bg-[#FAF6F0]/60">
-                          <td className="py-3 pr-4 font-mono font-semibold">{r.bookingRef}</td>
-                          <td className="py-3 pr-4">
-                            <div className="font-semibold">{r.guestName}</div>
-                            <div className="text-[#181614]/60">{r.phone}</div>
-                          </td>
-                          <td className="py-3 pr-4 font-mono tabular-nums">
-                            {r.date} · {r.timeSlot}
-                          </td>
-                          <td className="py-3 pr-4 text-right font-mono tabular-nums">
-                            {r.partySize}
-                          </td>
-                          <td className="py-3 pr-4">{r.seatingPreference}</td>
-                          <td className="py-3">
-                            <select
-                              value={r.status}
-                              onChange={(e) =>
-                                updateReservationStatus(
-                                  r.id,
-                                  e.target.value as ReservationRecord['status']
-                                )
-                              }
-                              className="rounded border border-[#181614]/20 bg-[#FAF6F0] px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                            >
-                              {(['Confirmed', 'Seated', 'Completed', 'Cancelled'] as const).map(
-                                (st) => (
-                                  <option key={st} value={st}>
-                                    {st}
-                                  </option>
-                                )
-                              )}
-                            </select>
-                          </td>
+                  <div className="space-y-5">
+                    <form
+                      onSubmit={handleAddCrmReservation}
+                      className="rounded-lg border border-[#181614]/12 bg-[#FAF6F0] p-4 space-y-3"
+                    >
+                      <p className="text-xs font-semibold text-[#181614]">
+                        Add Table Reservation (Updates Reservations, Customer Details &amp; Google Sheet)
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-6">
+                        <input
+                          type="text"
+                          required
+                          value={newReservation.guestName}
+                          onChange={(e) =>
+                            setNewReservation({ ...newReservation, guestName: e.target.value })
+                          }
+                          placeholder="Guest Name *"
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="tel"
+                          required
+                          value={newReservation.phone}
+                          onChange={(e) =>
+                            setNewReservation({ ...newReservation, phone: e.target.value })
+                          }
+                          placeholder="Phone *"
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="date"
+                          required
+                          value={newReservation.date}
+                          onChange={(e) =>
+                            setNewReservation({ ...newReservation, date: e.target.value })
+                          }
+                          className="rounded-md border border-[#181614]/20 bg-white px-2.5 py-2 text-xs"
+                        />
+                        <select
+                          value={newReservation.timeSlot}
+                          onChange={(e) =>
+                            setNewReservation({ ...newReservation, timeSlot: e.target.value })
+                          }
+                          className="rounded-md border border-[#181614]/20 bg-white px-2.5 py-2 text-xs"
+                        >
+                          <option value="09:30">09:30 AM</option>
+                          <option value="12:30">12:30 PM</option>
+                          <option value="16:30">04:30 PM</option>
+                          <option value="19:30">07:30 PM</option>
+                          <option value="21:00">09:00 PM</option>
+                        </select>
+                        <select
+                          value={newReservation.seatingPreference}
+                          onChange={(e) =>
+                            setNewReservation({
+                              ...newReservation,
+                              seatingPreference: e.target
+                                .value as ReservationRecord['seatingPreference'],
+                            })
+                          }
+                          className="rounded-md border border-[#181614]/20 bg-white px-2.5 py-2 text-xs"
+                        >
+                          <option value="Courtyard">Courtyard</option>
+                          <option value="Chef Counter">Chef Counter</option>
+                          <option value="Main Hall">Main Hall</option>
+                          <option value="Rooftop">Rooftop</option>
+                        </select>
+                        <button
+                          type="submit"
+                          className="rounded-md bg-[#D95D24] px-3 py-2 text-xs font-semibold text-[#FAF6F0] hover:bg-[#c24f1b] cursor-pointer"
+                        >
+                          Add Booking &amp; Sync
+                        </button>
+                      </div>
+                    </form>
+
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#181614]/12 text-[#181614]/60">
+                          <th className="py-2.5 pr-4 font-semibold">Ref</th>
+                          <th className="py-2.5 pr-4 font-semibold">Guest</th>
+                          <th className="py-2.5 pr-4 font-semibold">Schedule</th>
+                          <th className="py-2.5 pr-4 font-semibold text-right">Party</th>
+                          <th className="py-2.5 pr-4 font-semibold">Zone</th>
+                          <th className="py-2.5 font-semibold">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-[#181614]/8">
+                        {filteredData.reservations.map((r) => (
+                          <tr key={r.id} className="hover:bg-[#FAF6F0]/60">
+                            <td className="py-3 pr-4 font-mono font-semibold">{r.bookingRef}</td>
+                            <td className="py-3 pr-4">
+                              <div className="font-semibold">{r.guestName}</div>
+                              <div className="text-[#181614]/60">{r.phone}</div>
+                            </td>
+                            <td className="py-3 pr-4 font-mono tabular-nums">
+                              {r.date} · {r.timeSlot}
+                            </td>
+                            <td className="py-3 pr-4 text-right font-mono tabular-nums">
+                              {r.partySize}
+                            </td>
+                            <td className="py-3 pr-4">{r.seatingPreference}</td>
+                            <td className="py-3">
+                              <select
+                                value={r.status}
+                                onChange={(e) =>
+                                  updateReservationStatus(
+                                    r.id,
+                                    e.target.value as ReservationRecord['status']
+                                  )
+                                }
+                                className="rounded border border-[#181614]/20 bg-[#FAF6F0] px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                              >
+                                {(['Confirmed', 'Seated', 'Completed', 'Cancelled'] as const).map(
+                                  (st) => (
+                                    <option key={st} value={st}>
+                                      {st}
+                                    </option>
+                                  )
+                                )}
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
 
                 {/* 5. INVENTORY DETAILS */}
@@ -1405,50 +1948,108 @@ export function CrmStudioSection({
 
                 {/* 6. CUSTOMER ENQUIRIES */}
                 {activeTab === 'Customer Enquiries' && (
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#181614]/12 text-[#181614]/60">
-                        <th className="py-2.5 pr-4 font-semibold">Contact</th>
-                        <th className="py-2.5 pr-4 font-semibold">Type &amp; Date</th>
-                        <th className="py-2.5 pr-4 font-semibold">Message</th>
-                        <th className="py-2.5 font-semibold">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#181614]/8">
-                      {filteredData.enquiries.map((e) => (
-                        <tr key={e.id} className="hover:bg-[#FAF6F0]/60">
-                          <td className="py-3 pr-4">
-                            <div className="font-semibold">{e.name}</div>
-                            <div className="text-[#181614]/60">{e.email}</div>
-                          </td>
-                          <td className="py-3 pr-4">
-                            <div className="font-medium">{e.enquiryType}</div>
-                            <div className="font-mono text-[#181614]/60 tabular-nums">
-                              {e.eventDate} · {e.guests} guests
-                            </div>
-                          </td>
-                          <td className="py-3 pr-4 max-w-[260px] text-[#181614]/80">
-                            {e.message}
-                          </td>
-                          <td className="py-3">
-                            <select
-                              value={e.status}
-                              onChange={(ev) =>
-                                updateEnquiryStatus(e.id, ev.target.value as EnquiryRecord['status'])
-                              }
-                              className="rounded border border-[#181614]/20 bg-[#FAF6F0] px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                            >
-                              {(['New', 'In Review', 'Resolved'] as const).map((st) => (
-                                <option key={st} value={st}>
-                                  {st}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
+                  <div className="space-y-5">
+                    <form
+                      onSubmit={handleAddCrmEnquiry}
+                      className="rounded-lg border border-[#181614]/12 bg-[#FAF6F0] p-4 space-y-3"
+                    >
+                      <p className="text-xs font-semibold text-[#181614]">
+                        Log Customer Enquiry (Syncs directly to Customer Enquiries &amp; Google Sheet)
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-6">
+                        <input
+                          type="text"
+                          required
+                          value={newEnquiry.name}
+                          onChange={(e) => setNewEnquiry({ ...newEnquiry, name: e.target.value })}
+                          placeholder="Name *"
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="email"
+                          required
+                          value={newEnquiry.email}
+                          onChange={(e) => setNewEnquiry({ ...newEnquiry, email: e.target.value })}
+                          placeholder="Email *"
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <select
+                          value={newEnquiry.enquiryType}
+                          onChange={(e) =>
+                            setNewEnquiry({
+                              ...newEnquiry,
+                              enquiryType: e.target.value as EnquiryRecord['enquiryType'],
+                            })
+                          }
+                          className="rounded-md border border-[#181614]/20 bg-white px-2.5 py-2 text-xs"
+                        >
+                          <option value="Private Dining">Private Dining</option>
+                          <option value="Catering">Catering</option>
+                          <option value="Corporate Event">Corporate Event</option>
+                          <option value="General">General</option>
+                        </select>
+                        <input
+                          type="text"
+                          required
+                          value={newEnquiry.message}
+                          onChange={(e) => setNewEnquiry({ ...newEnquiry, message: e.target.value })}
+                          placeholder="Enquiry details *"
+                          className="sm:col-span-2 rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-md bg-[#D95D24] px-3 py-2 text-xs font-semibold text-[#FAF6F0] hover:bg-[#c24f1b] cursor-pointer"
+                        >
+                          Add Enquiry &amp; Sync
+                        </button>
+                      </div>
+                    </form>
+
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#181614]/12 text-[#181614]/60">
+                          <th className="py-2.5 pr-4 font-semibold">Contact</th>
+                          <th className="py-2.5 pr-4 font-semibold">Type &amp; Date</th>
+                          <th className="py-2.5 pr-4 font-semibold">Message</th>
+                          <th className="py-2.5 font-semibold">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-[#181614]/8">
+                        {filteredData.enquiries.map((e) => (
+                          <tr key={e.id} className="hover:bg-[#FAF6F0]/60">
+                            <td className="py-3 pr-4">
+                              <div className="font-semibold">{e.name}</div>
+                              <div className="text-[#181614]/60">{e.email}</div>
+                            </td>
+                            <td className="py-3 pr-4">
+                              <div className="font-medium">{e.enquiryType}</div>
+                              <div className="font-mono text-[#181614]/60 tabular-nums">
+                                {e.eventDate} · {e.guests} guests
+                              </div>
+                            </td>
+                            <td className="py-3 pr-4 max-w-[260px] text-[#181614]/80">
+                              {e.message}
+                            </td>
+                            <td className="py-3">
+                              <select
+                                value={e.status}
+                                onChange={(ev) =>
+                                  updateEnquiryStatus(e.id, ev.target.value as EnquiryRecord['status'])
+                                }
+                                className="rounded border border-[#181614]/20 bg-[#FAF6F0] px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                              >
+                                {(['New', 'In Review', 'Resolved'] as const).map((st) => (
+                                  <option key={st} value={st}>
+                                    {st}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
 
                 {/* 7. PAYMENTS */}
@@ -1575,30 +2176,91 @@ export function CrmStudioSection({
 
                 {/* 9. FEEDBACK */}
                 {activeTab === 'Feedback' && (
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#181614]/12 text-[#181614]/60">
-                        <th className="py-2.5 pr-4 font-semibold">Guest</th>
-                        <th className="py-2.5 pr-4 font-semibold">Rating</th>
-                        <th className="py-2.5 pr-4 font-semibold">Favorite Dish</th>
-                        <th className="py-2.5 pr-4 font-semibold">Comment</th>
-                        <th className="py-2.5 font-semibold">Date</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#181614]/8">
-                      {filteredData.feedback.map((f) => (
-                        <tr key={f.id} className="hover:bg-[#FAF6F0]/60">
-                          <td className="py-3 pr-4 font-semibold">{f.guestName}</td>
-                          <td className="py-3 pr-4 font-mono tabular-nums text-[#D95D24]">
-                            {f.rating}.0 ★
-                          </td>
-                          <td className="py-3 pr-4">{f.favoriteDish}</td>
-                          <td className="py-3 pr-4 max-w-[320px]">{f.comment}</td>
-                          <td className="py-3 font-mono tabular-nums">{f.visitDate}</td>
+                  <div className="space-y-5">
+                    <form
+                      onSubmit={handleAddCrmFeedback}
+                      className="rounded-lg border border-[#181614]/12 bg-[#FAF6F0] p-4 space-y-3"
+                    >
+                      <p className="text-xs font-semibold text-[#181614]">
+                        Log Guest Feedback (Publishes to Guest Voices &amp; Syncs to Google Sheet)
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-6">
+                        <input
+                          type="text"
+                          required
+                          value={newFeedback.guestName}
+                          onChange={(e) =>
+                            setNewFeedback({ ...newFeedback, guestName: e.target.value })
+                          }
+                          placeholder="Guest Name *"
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={newFeedback.favoriteDish}
+                          onChange={(e) =>
+                            setNewFeedback({ ...newFeedback, favoriteDish: e.target.value })
+                          }
+                          placeholder="Favorite Dish"
+                          className="rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <select
+                          value={newFeedback.rating}
+                          onChange={(e) =>
+                            setNewFeedback({ ...newFeedback, rating: Number(e.target.value) })
+                          }
+                          className="rounded-md border border-[#181614]/20 bg-white px-2.5 py-2 text-xs"
+                        >
+                          {[5, 4, 3, 2, 1].map((r) => (
+                            <option key={r} value={r}>
+                              {r} ★ Rating
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          required
+                          value={newFeedback.comment}
+                          onChange={(e) =>
+                            setNewFeedback({ ...newFeedback, comment: e.target.value })
+                          }
+                          placeholder="Feedback Comment *"
+                          className="sm:col-span-2 rounded-md border border-[#181614]/20 bg-white px-3 py-2 text-xs"
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-md bg-[#D95D24] px-3 py-2 text-xs font-semibold text-[#FAF6F0] hover:bg-[#c24f1b] cursor-pointer"
+                        >
+                          Add Feedback &amp; Sync
+                        </button>
+                      </div>
+                    </form>
+
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#181614]/12 text-[#181614]/60">
+                          <th className="py-2.5 pr-4 font-semibold">Guest</th>
+                          <th className="py-2.5 pr-4 font-semibold">Rating</th>
+                          <th className="py-2.5 pr-4 font-semibold">Favorite Dish</th>
+                          <th className="py-2.5 pr-4 font-semibold">Comment</th>
+                          <th className="py-2.5 font-semibold">Date</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-[#181614]/8">
+                        {filteredData.feedback.map((f) => (
+                          <tr key={f.id} className="hover:bg-[#FAF6F0]/60">
+                            <td className="py-3 pr-4 font-semibold">{f.guestName}</td>
+                            <td className="py-3 pr-4 font-mono tabular-nums text-[#D95D24]">
+                              {f.rating}.0 ★
+                            </td>
+                            <td className="py-3 pr-4">{f.favoriteDish}</td>
+                            <td className="py-3 pr-4 max-w-[320px]">{f.comment}</td>
+                            <td className="py-3 font-mono tabular-nums">{f.visitDate}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
 
                 {/* 10. DAILY SALES */}
