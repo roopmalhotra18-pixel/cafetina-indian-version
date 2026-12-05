@@ -1,4 +1,8 @@
-export function Footer() {
+interface FooterProps {
+  onOpenCrm: () => void;
+}
+
+export function Footer({ onOpenCrm }: FooterProps) {
   return (
     <footer className="border-t border-[#1B1815]/12 bg-[#EFE7D8] text-[#1B1815]">
       <div className="mx-auto flex max-w-[1360px] flex-col justify-between gap-8 px-6 py-12 sm:flex-row sm:items-end lg:px-10">
@@ -8,7 +12,7 @@ export function Footer() {
             Good Food. Great Moments.
           </p>
           <p className="mt-4 text-xs text-[#1B1815]/60">
-            Contemporary Indian Café · Street Kitchen · Brew Bar · Open Daily 08:30 AM – 11:30 PM
+            Contemporary Café · Street Kitchen · Brew Bar · Open Daily 08:30 AM – 11:30 PM
           </p>
         </div>
 
@@ -25,9 +29,13 @@ export function Footer() {
           <a href="#enquire" className="hover:text-[#1B1815] transition-colors">
             Events &amp; Enquiries
           </a>
-          <a href="#crm" className="hover:text-[#1B1815] transition-colors">
-            CRM Studio
-          </a>
+          <button
+            type="button"
+            onClick={onOpenCrm}
+            className="font-semibold text-[#2E4F38] hover:text-[#D95D24] transition-colors cursor-pointer"
+          >
+            Staff ERP &amp; POS Portal
+          </button>
         </div>
       </div>
     </footer>

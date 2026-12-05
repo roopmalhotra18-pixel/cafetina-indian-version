@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Calendar, CheckCircle2, Star } from 'lucide-react';
 import type { SheetAppendInstruction } from '../App.tsx';
+import { parseApiJson } from '../lib/http.ts';
 import type { EnquiryRecord, FeedbackRecord, ReservationRecord } from '../types/cafetina.ts';
 
 interface BookingAndEnquirySectionProps {
@@ -78,12 +79,11 @@ export function BookingAndEnquirySection({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(resForm),
       });
-      const data = (await res.json()) as {
+      const data = await parseApiJson<{
         reservation?: ReservationRecord;
         sheetAppends?: SheetAppendInstruction[];
         appsScriptRelayed?: boolean;
-        error?: string;
-      };
+      }>(res);
       if (!res.ok || !data.reservation) {
         throw new Error(data.error || 'Could not confirm reservation');
       }
@@ -111,12 +111,11 @@ export function BookingAndEnquirySection({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(enqForm),
       });
-      const data = (await res.json()) as {
+      const data = await parseApiJson<{
         enquiry?: EnquiryRecord;
         sheetAppends?: SheetAppendInstruction[];
         appsScriptRelayed?: boolean;
-        error?: string;
-      };
+      }>(res);
       if (!res.ok || !data.enquiry) {
         throw new Error(data.error || 'Failed to submit enquiry');
       }
@@ -148,12 +147,11 @@ export function BookingAndEnquirySection({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(fbForm),
       });
-      const data = (await res.json()) as {
+      const data = await parseApiJson<{
         feedback?: FeedbackRecord;
         sheetAppends?: SheetAppendInstruction[];
         appsScriptRelayed?: boolean;
-        error?: string;
-      };
+      }>(res);
       if (!res.ok || !data.feedback) {
         throw new Error(data.error || 'Could not save feedback');
       }

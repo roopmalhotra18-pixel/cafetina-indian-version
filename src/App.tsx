@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { QrCode, ShoppingBag, X } from 'lucide-react';
 import { BookingAndEnquirySection } from './components/BookingAndEnquirySection.tsx';
 import { CartDrawer } from './components/CartDrawer.tsx';
-import { CrmStudioSection } from './components/CrmStudioSection.tsx';
+import { CrmWorkspace } from './components/crm/CrmWorkspace.tsx';
 import { Footer } from './components/Footer.tsx';
 import { HeroSection } from './components/HeroSection.tsx';
 import { MenuSection } from './components/MenuSection.tsx';
@@ -10,7 +10,12 @@ import { Navbar } from './components/Navbar.tsx';
 import { ReelScrollytelling } from './components/ReelScrollytelling.tsx';
 import { INITIAL_MENU } from './data/seedData.ts';
 import { getSheetsAccessToken } from './lib/googleAuth.ts';
-import type { FeedbackRecord, MenuCategory, MenuItem } from './types/cafetina.ts';
+import type {
+  CafeTableRecord,
+  FeedbackRecord,
+  MenuCategory,
+  MenuItem,
+} from './types/cafetina.ts';
 
 export interface SheetAppendInstruction {
   tab: string;
@@ -22,6 +27,8 @@ export interface SheetAppendInstruction {
 interface BootstrapPayload {
   menu: MenuItem[];
   feedback: FeedbackRecord[];
+  tables?: CafeTableRecord[];
+  settings?: { gstRate: number; cafeName: string };
   sheetsConfig: {
     hasAppsScriptWebhook: boolean;
     maskedAppsScriptUrl?: string;
@@ -31,16 +38,31 @@ interface BootstrapPayload {
   };
 }
 
+function readRouteFromWindow(): { isCrm: boolean; tableCode: string | null } {
+  if (typeof window === 'undefined') return { isCrm: false, tableCode: null };
+  const path = window.location.pathname;
+  const params = new URLSearchParams(window.location.search);
+  const queryTable = params.get('table');
+  const orderTableMatch = path.match(/^\/order\/([a-zA-Z0-9_-]+)/);
+  return {
+    isCrm: path === '/crm' || path.startsWith('/crm/'),
+    tableCode: queryTable || (orderTableMatch ? orderTableMatch[1] : null),
+  };
+}
+
 export default function App() {
+  const initialRoute = readRouteFromWindow();
+  const [isCrmView, setIsCrmView] = useState(initialRoute.isCrm);
+  const [qrTableParam, setQrTableParam] = useState<string | null>(initialRoute.tableCode);
+
   const [menu, setMenu] = useState<MenuItem[]>(INITIAL_MENU);
   const [feedbackList, setFeedbackList] = useState<FeedbackRecord[]>([]);
+  const [tables, setTables] = useState<CafeTableRecord[]>([]);
+  const [gstRate, setGstRate] = useState(5);
   const [selectedCategory, setSelectedCategory] = useState<MenuCategory | 'All'>('All');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
-  const [crmVersion, setCrmVersion] = useState(0);
   const [activeSpreadsheetId, setActiveSpreadsheetId] = useState('');
-  const [autoAppendEnabled, setAutoAppendEnabled] = useState(false);
-  const [lastAutoSyncNote, setLastAutoSyncNote] = useState<string | null>(null);
   const [sheetsConfig, setSheetsConfig] = useState({
     hasAppsScriptWebhook: false,
     maskedAppsScriptUrl: '',
@@ -48,6 +70,28 @@ export default function App() {
     lastRelayAt: '',
     lastRelayStatus: '',
   });
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = readRouteFromWindow();
+      setIsCrmView(next.isCrm);
+      setQrTableParam(next.tableCode);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateTo = useCallback((target: 'site' | 'crm') => {
+    const nextUrl = target === 'crm' ? '/crm' : '/';
+    if (window.location.pathname !== nextUrl) {
+      window.history.pushState(null, '', nextUrl);
+    }
+    setIsCrmView(target === 'crm');
+    if (target === 'site') {
+      setQrTableParam(null);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
 
   const loadBootstrap = useCallback(async () => {
     try {
@@ -59,6 +103,12 @@ export default function App() {
       }
       if (Array.isArray(data.feedback)) {
         setFeedbackList(data.feedback);
+      }
+      if (Array.isArray(data.tables)) {
+        setTables(data.tables);
+      }
+      if (data.settings && typeof data.settings.gstRate === 'number') {
+        setGstRate(data.settings.gstRate);
       }
       if (data.sheetsConfig) {
         setSheetsConfig({
@@ -81,11 +131,30 @@ export default function App() {
     loadBootstrap();
   }, [loadBootstrap]);
 
+  const activeQrTable = useMemo<CafeTableRecord | null>(() => {
+    if (!qrTableParam) return null;
+    const upper = qrTableParam.trim().toUpperCase();
+    const matched = tables.find(
+      (t) =>
+        t.tableNumber.toUpperCase() === upper ||
+        t.label.toUpperCase().includes(upper)
+    );
+    if (matched) return matched;
+    return {
+      id: `qr-${upper}`,
+      tableNumber: upper,
+      label: `Table ${upper.replace(/^T/i, '')} · Dine-In`,
+      zone: 'Main Hall',
+      seats: 4,
+      active: true,
+    };
+  }, [qrTableParam, tables]);
+
   const handleFormSheetAutoSync = useCallback(
     async (appends?: SheetAppendInstruction[], appsScriptRelayed?: boolean): Promise<boolean> => {
       let syncedViaApi = false;
       const token = getSheetsAccessToken();
-      if (autoAppendEnabled && token && activeSpreadsheetId && appends && appends.length > 0) {
+      if (token && activeSpreadsheetId && appends && appends.length > 0) {
         try {
           const res = await fetch('/api/sheets/append', {
             method: 'POST',
@@ -98,25 +167,15 @@ export default function App() {
               appends,
             }),
           });
-          if (res.ok) {
-            syncedViaApi = true;
-            setLastAutoSyncNote(
-              `Auto-appended new customer row to ${appends.map((a) => a.tab).join(', ')} at ${new Date().toLocaleTimeString()}`
-            );
-          }
+          if (res.ok) syncedViaApi = true;
         } catch {
-          // Non-blocking; data is still safely persisted in CAFETINA backend CRM
+          // Non-blocking; data is persisted in CAFETINA backend
         }
-      } else if (appsScriptRelayed) {
-        setLastAutoSyncNote(
-          `Auto-delivered customer submission via Google Apps Script at ${new Date().toLocaleTimeString()}`
-        );
       }
-      setCrmVersion((v) => v + 1);
       await loadBootstrap();
       return syncedViaApi || Boolean(appsScriptRelayed);
     },
-    [autoAppendEnabled, activeSpreadsheetId, loadBootstrap]
+    [activeSpreadsheetId, loadBootstrap]
   );
 
   const handleUpdateCart = (menuItemId: string, delta: number) => {
@@ -131,6 +190,16 @@ export default function App() {
     });
   };
 
+  if (isCrmView) {
+    return (
+      <CrmWorkspace
+        sheetsConfig={sheetsConfig}
+        onExitToSite={() => navigateTo('site')}
+        onPublicDataChanged={loadBootstrap}
+      />
+    );
+  }
+
   const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
   const menuPriceMap = new Map(menu.map((m) => [m.id, m.price]));
   const cartSubtotal = Object.entries(cart).reduce(
@@ -140,7 +209,41 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F5EFE4] text-[#1B1815]">
-      <Navbar cartCount={cartCount} onOpenCart={() => setCartOpen(true)} />
+      <Navbar
+        cartCount={cartCount}
+        onOpenCart={() => setCartOpen(true)}
+        onOpenCrm={() => navigateTo('crm')}
+      />
+
+      {activeQrTable && (
+        <div className="border-b border-[#2E4F38]/20 bg-[#2E4F38] text-[#FAF6F0]">
+          <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-4 px-6 py-2.5 text-xs lg:px-10">
+            <div className="flex items-center gap-2.5">
+              <QrCode className="h-4 w-4 text-[#C87A3B] shrink-0" aria-hidden="true" />
+              <span>
+                <strong>{activeQrTable.label}</strong> · Table QR Ordering Active. Select dishes below
+                and checkout to fire directly to the kitchen.
+              </span>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <a href="#menu" className="underline underline-offset-2 font-semibold">
+                Jump to Menu
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setQrTableParam(null);
+                  window.history.replaceState(null, '', '/');
+                }}
+                aria-label="Clear table mode"
+                className="rounded p-1 hover:bg-white/10 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main>
         <HeroSection />
@@ -172,23 +275,9 @@ export default function App() {
             return handleFormSheetAutoSync(meta?.sheetAppends, meta?.appsScriptRelayed);
           }}
         />
-
-        <CrmStudioSection
-          defaultSpreadsheetId={sheetsConfig.defaultSpreadsheetId}
-          hasAppsScriptWebhook={sheetsConfig.hasAppsScriptWebhook}
-          maskedAppsScriptUrl={sheetsConfig.maskedAppsScriptUrl}
-          lastRelayAt={sheetsConfig.lastRelayAt}
-          lastRelayStatus={sheetsConfig.lastRelayStatus}
-          autoAppendEnabled={autoAppendEnabled}
-          onToggleAutoAppend={setAutoAppendEnabled}
-          onSpreadsheetIdChange={setActiveSpreadsheetId}
-          lastAutoSyncNote={lastAutoSyncNote}
-          crmVersion={crmVersion}
-          onMenuUpdated={loadBootstrap}
-        />
       </main>
 
-      <Footer />
+      <Footer onOpenCrm={() => navigateTo('crm')} />
 
       {cartCount > 0 && !cartOpen && (
         <div className="fixed bottom-5 right-5 z-40">
@@ -201,9 +290,7 @@ export default function App() {
             <span>
               Order Bag · {cartCount} {cartCount === 1 ? 'dish' : 'dishes'}
             </span>
-            <span className="font-mono tabular-nums text-[#E0A12C]">
-              ₹{cartSubtotal}
-            </span>
+            <span className="font-mono tabular-nums text-[#E0A12C]">₹{cartSubtotal}</span>
             <span className="rounded-md bg-[#FAF6F0]/15 px-2 py-0.5 text-xs">
               Checkout &rarr;
             </span>
@@ -216,6 +303,8 @@ export default function App() {
         onClose={() => setCartOpen(false)}
         menu={menu}
         cart={cart}
+        gstRate={gstRate}
+        activeQrTable={activeQrTable}
         onUpdateCart={handleUpdateCart}
         onClearCart={() => setCart({})}
         onOrderCreated={async (_order, meta) => {

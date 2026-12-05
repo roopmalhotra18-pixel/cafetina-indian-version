@@ -1,14 +1,15 @@
-import { ShoppingBag } from 'lucide-react';
+import { Lock, ShoppingBag } from 'lucide-react';
 
 interface NavbarProps {
   cartCount: number;
   onOpenCart: () => void;
+  onOpenCrm: () => void;
 }
 
-export function Navbar({ cartCount, onOpenCart }: NavbarProps) {
+export function Navbar({ cartCount, onOpenCart, onOpenCrm }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-[#1B1815]/10 bg-[#F5EFE4]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-8 px-6 lg:px-10">
+      <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-6 px-6 lg:px-10">
         {/* Zone 1: Single text element wordmark */}
         <a
           href="#hero"
@@ -17,10 +18,10 @@ export function Navbar({ cartCount, onOpenCart }: NavbarProps) {
           CAFETINA
         </a>
 
-        {/* Zone 2: 5 concise single-line text navigation links */}
+        {/* Zone 2: Concise single-line navigation links */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-[#1B1815]/70"
+          className="hidden md:flex items-center gap-7 text-sm font-medium text-[#1B1815]/75"
         >
           <a
             href="#story"
@@ -46,16 +47,27 @@ export function Navbar({ cartCount, onOpenCart }: NavbarProps) {
           >
             Enquire
           </a>
-          <a
-            href="#crm"
-            className="hover:text-[#1B1815] hover:underline underline-offset-4 decoration-[#D95D24] transition-colors whitespace-nowrap shrink-0"
+          <button
+            type="button"
+            onClick={onOpenCrm}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2E4F38] hover:text-[#D95D24] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            CRM Studio
-          </a>
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Staff CRM</span>
+          </button>
         </nav>
 
-        {/* Zone 3: 1 primary action */}
-        <div className="flex items-center shrink-0">
+        {/* Zone 3: Mobile CRM link + Primary Bag Action */}
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenCrm}
+            className="md:hidden inline-flex items-center gap-1 rounded-lg border border-[#2E4F38]/25 bg-[#FAF6F0] px-2.5 py-1.5 text-xs font-semibold text-[#2E4F38] whitespace-nowrap cursor-pointer"
+          >
+            <Lock className="h-3 w-3" aria-hidden="true" />
+            <span>CRM</span>
+          </button>
+
           <button
             type="button"
             onClick={onOpenCart}

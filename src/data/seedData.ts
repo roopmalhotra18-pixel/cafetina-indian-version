@@ -1,3 +1,4 @@
+import { migrateDatabaseWithErpDefaults } from './erpDefaults.ts';
 import type { CrmDatabase, MenuCategory, MenuItem } from '../types/cafetina.ts';
 
 const IMG = {
@@ -1237,7 +1238,7 @@ export function createInitialDatabase(): CrmDatabase {
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const twoDaysAgo = new Date(Date.now() - 172800000).toISOString().slice(0, 10);
 
-  return {
+  const seeded: CrmDatabase = {
     menu: INITIAL_MENU,
     customers: [
       {
@@ -1392,61 +1393,67 @@ export function createInitialDatabase(): CrmDatabase {
       {
         id: 'inv-01',
         ingredient: 'Fresh Malai Paneer',
-        category: 'Dairy',
+        category: 'Milk & Dairy',
         stockQty: 24,
         unit: 'kg',
         reorderLevel: 10,
+        unitCost: 380,
         supplier: 'Amritsar Dairy Craft',
         lastUpdated: today,
       },
       {
         id: 'inv-02',
         ingredient: 'Aged Basmati Rice',
-        category: 'Dry Grains',
+        category: 'Food Ingredients',
         stockQty: 45,
         unit: 'kg',
         reorderLevel: 15,
+        unitCost: 145,
         supplier: 'Dehradun Heritage Mills',
         lastUpdated: today,
       },
       {
         id: 'inv-03',
         ingredient: 'Assam CTC Tea & Whole Spices',
-        category: 'Beverage Base',
+        category: 'Food Ingredients',
         stockQty: 6,
         unit: 'kg',
         reorderLevel: 8,
+        unitCost: 460,
         supplier: 'Jorhat Estate Direct',
         lastUpdated: today,
       },
       {
         id: 'inv-04',
         ingredient: 'Chikmagalur Espresso Beans',
-        category: 'Beverage Base',
+        category: 'Coffee Beans',
         stockQty: 14,
         unit: 'kg',
         reorderLevel: 5,
+        unitCost: 920,
         supplier: 'Baba Budangiri Roasters',
         lastUpdated: today,
       },
       {
         id: 'inv-05',
         ingredient: 'San Marzano Tomato Passata',
-        category: 'Pantry',
+        category: 'Food Ingredients',
         stockQty: 18,
         unit: 'liters',
         reorderLevel: 6,
+        unitCost: 310,
         supplier: 'Napoli Imports India',
         lastUpdated: today,
       },
       {
         id: 'inv-06',
         ingredient: 'Belgian 70% Dark Couverture',
-        category: 'Patisserie',
+        category: 'Chocolate & Cocoa',
         stockQty: 4,
         unit: 'kg',
         reorderLevel: 5,
-        supplier: 'Cacao Atelier',
+        unitCost: 1450,
+        supplier: 'Cacao Atelier & Syrups',
         lastUpdated: today,
       },
     ],
@@ -1617,4 +1624,6 @@ export function createInitialDatabase(): CrmDatabase {
       },
     ],
   };
+
+  return migrateDatabaseWithErpDefaults(seeded).db;
 }

@@ -1,13 +1,16 @@
-import { useState } from 'react';
-import { CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, Minus, Plus, QrCode, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import type { SheetAppendInstruction } from '../App.tsx';
-import type { MenuItem, OrderRecord } from '../types/cafetina.ts';
+import { parseApiJson } from '../lib/http.ts';
+import type { CafeTableRecord, MenuItem, OrderRecord } from '../types/cafetina.ts';
 
 interface CartDrawerProps {
   open: boolean;
   onClose: () => void;
   menu: MenuItem[];
   cart: Record<string, number>;
+  gstRate: number;
+  activeQrTable: CafeTableRecord | null;
   onUpdateCart: (menuItemId: string, delta: number) => void;
   onClearCart: () => void;
   onOrderCreated: (
@@ -21,6 +24,8 @@ export function CartDrawer({
   onClose,
   menu,
   cart,
+  gstRate,
+  activeQrTable,
   onUpdateCart,
   onClearCart,
   onOrderCreated,
@@ -31,10 +36,20 @@ export function CartDrawer({
   const [serviceType, setServiceType] = useState<'Dine-In' | 'Takeaway' | 'Delivery'>('Dine-In');
   const [tableOrAddress, setTableOrAddress] = useState('Table 05 · Courtyard');
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'Card' | 'Cash'>('UPI');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
   const [sheetSynced, setSheetSynced] = useState(false);
+
+  useEffect(() => {
+    if (activeQrTable) {
+      setServiceType('Dine-In');
+      setTableOrAddress(activeQrTable.label);
+    }
+  }, [activeQrTable]);
 
   if (!open) return null;
 
@@ -46,8 +61,32 @@ export function CartDrawer({
 
   const showReceipt = Boolean(confirmedOrder) && lines.length === 0;
   const subtotal = lines.reduce((sum, l) => sum + l.item.price * l.qty, 0);
-  const tax = Math.round(subtotal * 0.05);
-  const total = subtotal + tax;
+  const discount = appliedCoupon ? Math.min(subtotal, appliedCoupon.discount) : 0;
+  const taxable = Math.max(0, subtotal - discount);
+  const tax = Math.round((taxable * gstRate) / 100);
+  const total = taxable + tax;
+
+  const handleApplyCoupon = async () => {
+    setCouponError(null);
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    try {
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, subtotal }),
+      });
+      const data = await parseApiJson<{ discount?: number }>(res);
+      if (!res.ok) {
+        setAppliedCoupon(null);
+        setCouponError(data.error || 'Coupon invalid');
+        return;
+      }
+      setAppliedCoupon({ code, discount: data.discount || 0 });
+    } catch (err) {
+      setCouponError(err instanceof Error ? err.message : 'Unable to validate coupon right now');
+    }
+  };
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,17 +114,19 @@ export function CartDrawer({
           customerPhone: customerPhone.trim(),
           customerEmail: customerEmail.trim(),
           serviceType,
+          orderSource: activeQrTable ? 'QR Table' : 'Website',
+          tableNumber: activeQrTable?.tableNumber,
           tableOrAddress: tableOrAddress.trim() || serviceType,
           paymentMethod,
+          discountCode: appliedCoupon?.code,
           items: lines.map((l) => ({ menuItemId: l.item.id, quantity: l.qty })),
         }),
       });
-      const data = (await res.json()) as {
+      const data = await parseApiJson<{
         order?: OrderRecord;
         sheetAppends?: SheetAppendInstruction[];
         appsScriptRelayed?: boolean;
-        error?: string;
-      };
+      }>(res);
       if (!res.ok || !data.order) {
         throw new Error(data.error || 'Could not place order.');
       }
@@ -95,6 +136,8 @@ export function CartDrawer({
       });
       setSheetSynced(Boolean(synced));
       setConfirmedOrder(data.order);
+      setAppliedCoupon(null);
+      setCouponInput('');
       onClearCart();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Order failed.');
@@ -114,7 +157,15 @@ export function CartDrawer({
         <div className="flex items-center justify-between border-b border-[#181614]/12 px-6 py-4">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="h-5 w-5 text-[#D95D24]" aria-hidden="true" />
-            <h2 className="font-display text-xl font-bold">Order Bag</h2>
+            <div>
+              <h2 className="font-display text-xl font-bold leading-none">Order Bag</h2>
+              {activeQrTable && (
+                <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2E4F38]">
+                  <QrCode className="h-3 w-3" aria-hidden="true" />
+                  <span>{activeQrTable.label}</span>
+                </p>
+              )}
+            </div>
           </div>
           <button
             type="button"
@@ -139,11 +190,14 @@ export function CartDrawer({
                   Order {confirmedOrder.orderNumber} Confirmed
                 </span>
               </div>
+              <p className="mt-2 font-mono text-xs text-[#181614]/60">
+                KOT {confirmedOrder.kotNumber || 'Queued'} · {confirmedOrder.tableOrAddress}
+              </p>
               <p className="mt-3 text-sm text-[#181614]/80">
                 Thank you, <span className="font-semibold">{confirmedOrder.customerName}</span>.{' '}
                 {sheetSynced
-                  ? 'Your order has been synced directly to Google Sheets and the CAFETINA kitchen queue.'
-                  : 'Your order has been logged to CAFETINA CRM & kitchen queue.'}
+                  ? 'Your order is live on the CAFETINA Kitchen Display and synced to Google Sheets.'
+                  : 'Your order is live on the CAFETINA POS & Kitchen Display queue.'}
               </p>
               <div className="mt-4 space-y-1.5 border-t border-[#181614]/10 pt-4 text-xs">
                 {confirmedOrder.items.map((line) => (
@@ -156,6 +210,12 @@ export function CartDrawer({
                     </span>
                   </div>
                 ))}
+                {(confirmedOrder.discount || 0) > 0 && (
+                  <div className="flex justify-between text-[#2E4F38]">
+                    <span>Discount ({confirmedOrder.discountCode})</span>
+                    <span className="font-mono tabular-nums">-₹{confirmedOrder.discount}</span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-[#181614]/10 pt-2 font-semibold text-sm">
                   <span>Total ({confirmedOrder.paymentMethod})</span>
                   <span className="font-mono tabular-nums">₹{confirmedOrder.total}</span>
@@ -222,35 +282,67 @@ export function CartDrawer({
                 ))}
               </div>
 
+              {/* Coupon Box */}
+              <div className="rounded-lg border border-[#181614]/12 bg-white p-3.5">
+                <p className="text-xs font-semibold text-[#181614]/70 mb-2 flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-[#D95D24]" aria-hidden="true" />
+                  <span>Promo / Loyalty Coupon</span>
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    placeholder="e.g. CAFETINA10"
+                    className="flex-1 rounded-lg border border-[#181614]/20 px-3 py-1.5 font-mono text-xs uppercase focus:border-[#D95D24] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyCoupon}
+                    className="rounded-lg bg-[#2E4F38] px-3 py-1.5 text-xs font-semibold text-[#FAF6F0] hover:bg-[#233d2b] cursor-pointer"
+                  >
+                    Apply
+                  </button>
+                </div>
+                {appliedCoupon && (
+                  <p className="mt-1.5 text-xs font-semibold text-[#2E4F38]">
+                    Applied {appliedCoupon.code} (-₹{appliedCoupon.discount})
+                  </p>
+                )}
+                {couponError && <p className="mt-1.5 text-xs text-[#C63D2F]">{couponError}</p>}
+              </div>
+
               <div className="space-y-3 border-t border-[#181614]/12 pt-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#181614]/60">
                   Guest &amp; Service Details
                 </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['Dine-In', 'Takeaway', 'Delivery'] as const).map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => {
-                        setServiceType(type);
-                        setTableOrAddress(
-                          type === 'Dine-In'
-                            ? 'Table 05 · Courtyard'
-                            : type === 'Takeaway'
-                              ? 'Pickup Counter'
-                              : ''
-                        );
-                      }}
-                      className={`rounded-lg py-2 text-xs font-semibold cursor-pointer ${
-                        serviceType === type
-                          ? 'bg-[#181614] text-[#FAF6F0]'
-                          : 'bg-[#F1E9DC] text-[#181614]/80'
-                      }`}
-                    >
-                      {type}
-                    </button>
-                  ))}
-                </div>
+                {!activeQrTable && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['Dine-In', 'Takeaway', 'Delivery'] as const).map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => {
+                          setServiceType(type);
+                          setTableOrAddress(
+                            type === 'Dine-In'
+                              ? 'Table 05 · Courtyard'
+                              : type === 'Takeaway'
+                                ? 'Pickup Counter'
+                                : ''
+                          );
+                        }}
+                        className={`rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+                          serviceType === type
+                            ? 'bg-[#181614] text-[#FAF6F0]'
+                            : 'bg-[#F1E9DC] text-[#181614]/80'
+                        }`}
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <input
                   type="text"
@@ -279,6 +371,7 @@ export function CartDrawer({
                   type="text"
                   value={tableOrAddress}
                   onChange={(e) => setTableOrAddress(e.target.value)}
+                  readOnly={Boolean(activeQrTable)}
                   placeholder={
                     serviceType === 'Delivery' ? 'Delivery Street Address *' : 'Table or Notes'
                   }
@@ -324,8 +417,14 @@ export function CartDrawer({
                 <span>Subtotal</span>
                 <span className="font-mono tabular-nums">₹{subtotal}</span>
               </div>
+              {discount > 0 && (
+                <div className="flex justify-between text-[#2E4F38] font-medium">
+                  <span>Discount</span>
+                  <span className="font-mono tabular-nums">-₹{discount}</span>
+                </div>
+              )}
               <div className="flex justify-between">
-                <span>GST (5%)</span>
+                <span>GST ({gstRate}%)</span>
                 <span className="font-mono tabular-nums">₹{tax}</span>
               </div>
               <div className="flex justify-between pt-1 text-base font-bold text-[#181614]">
