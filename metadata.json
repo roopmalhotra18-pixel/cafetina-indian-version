@@ -1,0 +1,6 @@
+{
+  "name": "CAFETINA — Good Food. Great Moments.",
+  "description": "Contemporary Indian café, street-kitchen, and brew bar featuring interactive ordering, table reservations, cinematic motion design, and live Google Sheets CRM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
