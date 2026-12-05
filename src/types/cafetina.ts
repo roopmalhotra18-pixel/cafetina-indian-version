@@ -100,6 +100,7 @@ export interface OrderItemLine {
   menuItemId: string;
   name: string;
   price: number;
+  addonsPrice?: number;
   quantity: number;
   category?: string;
   notes?: string;

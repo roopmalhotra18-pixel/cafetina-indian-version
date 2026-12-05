@@ -213,11 +213,16 @@ export function CrmOrdersKdsView({ data, onRefresh }: OrdersKdsViewProps) {
                           </div>
 
                           <div className="border-t border-[#3B2314]/10 pt-2 space-y-1">
-                            {ord.items.map((line) => (
-                              <div key={line.menuItemId} className="flex justify-between">
+                            {ord.items.map((line, lineIdx) => (
+                              <div key={`${line.menuItemId}-${lineIdx}`} className="flex flex-col">
                                 <span className="font-semibold text-[#3B2314]">
                                   {line.quantity}x {line.name}
                                 </span>
+                                {line.notes && (
+                                  <span className="text-[11px] text-[#C87A3B] font-medium pl-3">
+                                    {line.notes}
+                                  </span>
+                                )}
                               </div>
                             ))}
                           </div>

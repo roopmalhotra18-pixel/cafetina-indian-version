@@ -3,7 +3,12 @@ import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import { GoogleGenAI, Type } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
+import {
+  getChatbotCategory,
+  resolveLineCustomization,
+} from './src/data/chatbotData.ts';
 import {
   deriveCustomerCategory,
   migrateDatabaseWithErpDefaults,
@@ -1233,13 +1238,34 @@ async function startServer() {
   app.get('/api/bootstrap', (_req: Request, res: Response) => {
     const db = ensureDb();
     const cfg = readSheetsConfig();
+    const today = new Date().toISOString().slice(0, 10);
+    const activeCoupons = (db.coupons || [])
+      .filter((c) => c.active && (!c.validUntil || c.validUntil >= today))
+      .map((c) => ({
+        id: c.id,
+        code: c.code,
+        title: c.title,
+        discountType: c.discountType,
+        discountValue: c.discountValue,
+        minOrderAmount: c.minOrderAmount,
+        maxDiscount: c.maxDiscount,
+        active: c.active,
+        validUntil: c.validUntil,
+        usageCount: c.usageCount,
+        campaignTag: c.campaignTag,
+      }));
     res.json({
       menu: db.menu,
       feedback: db.feedback,
       tables: (db.tables || []).filter((t) => t.active),
+      coupons: activeCoupons,
       settings: {
         gstRate: db.settings?.gstRate ?? 5,
         cafeName: db.settings?.cafeName || 'CAFETINA',
+        cafeAddress: db.settings?.cafeAddress || '14 Courtyard Lane, Indiranagar, Bengaluru 560038',
+        cafePhone: db.settings?.cafePhone || '+91 80 4120 9800',
+        pointsPer100Inr: db.settings?.pointsPer100Inr ?? 10,
+        pointValueInr: db.settings?.pointValueInr ?? 1,
       },
       analytics: computeAnalytics(db),
       sheetsConfig: {
@@ -1264,6 +1290,203 @@ async function startServer() {
       return;
     }
     res.json({ coupon, discount: check.discount });
+  });
+
+  app.post('/api/chat', async (req: Request, res: Response) => {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      res.status(503).json({
+        code: 'MISSING_API_KEY',
+        error:
+          'Cafetina AI Assistant requires GEMINI_API_KEY to be configured in Settings > Secrets. Meanwhile, all menu browsing, custom ordering, coupons, table booking, and team messaging options work directly!',
+      });
+      return;
+    }
+
+    const message = sanitizeText(req.body.message, 800);
+    if (!message) {
+      res.status(400).json({ error: 'Please type a message or pick an option to chat.' });
+      return;
+    }
+
+    const rawHistory = Array.isArray(req.body.history) ? req.body.history.slice(-10) : [];
+    const db = ensureDb();
+    const today = new Date().toISOString().slice(0, 10);
+    const availableMenu = db.menu.filter((m) => m.available);
+    const activeCoupons = (db.coupons || []).filter(
+      (c) => c.active && (!c.validUntil || c.validUntil >= today)
+    );
+
+    const compactMenuCatalog = availableMenu
+      .map(
+        (m) =>
+          `[${m.id}] ${m.name} | Cat:${getChatbotCategory(m)} (${m.category}) | Rs.${m.price} | Dietary:${m.dietary} | Flavor:${m.spiceLevel}${m.signature ? ' | Signature' : ''} | ${m.description}`
+      )
+      .join('\n');
+
+    const couponsText = activeCoupons
+      .map(
+        (c) =>
+          `${c.code}: ${c.title} (${c.discountType === 'Percent' ? `${c.discountValue}% off` : `Rs.${c.discountValue} flat off`}, min Rs.${c.minOrderAmount})`
+      )
+      .join(' | ');
+
+    const cafeSettings = db.settings;
+    const systemInstruction = `You are "Cafetina AI Assistant", the friendly, warm, professional 24/7 virtual cafe barista & concierge for CAFETINA.
+
+PERSONALITY & STYLE:
+- Warm, welcoming, conversational cafe personality. Use occasional coffee emojis like ☕❤️ (never excessive).
+- Keep responses concise, helpful, and easy to scan (2-5 short sentences max).
+- Recommend popular/signature items and food pairings naturally (e.g. Cappuccino + Chocolate Brownie, Masala Chai + Samosa, Cold Coffee + Grilled Sandwiches).
+
+VERIFIED CAFETINA CAFE FACTS:
+- Address: ${cafeSettings?.cafeAddress || '14 Courtyard Lane, Indiranagar, Bengaluru 560038'}
+- Phone: ${cafeSettings?.cafePhone || '+91 80 4120 9800'}
+- Hours: Open Daily 08:30 AM – 11:30 PM
+- Seating Zones: Courtyard, Chef Counter, Main Hall, Rooftop
+- Loyalty Program: Guests earn ${cafeSettings?.pointsPer100Inr ?? 10} Loyalty Points per ₹100 spent (1 pt = ₹${cafeSettings?.pointValueInr ?? 1} redeemable at checkout). Tiers: Bronze, Silver (₹4,500+), Gold / VIP (₹10,000+ or 12+ visits).
+- Birthday Specials: Use code BDAYTREAT (₹150 off orders ₹600+), complimentary artisanal dessert surprise when booking a birthday table!
+- Active Coupons: ${couponsText || 'CAFETINA10 (10% off above ₹350), BDAYTREAT (₹150 off above ₹600)'}
+- Order Customizations Supported: Size (Regular, Medium +₹30, Large +₹60), Milk (Regular, Skim, Oat Milk +₹45, Almond Milk +₹45), Sugar Level (Normal, Less Sugar, Sugar-Free Stevia, Extra Sweet), and Toppings (Extra Espresso Shot +₹50, Whipped Cream +₹40, Roasted Hazelnut Syrup +₹45, Caramel Drizzle +₹35, Extra Cheese +₹55, Vanilla Gelato Scoop +₹65).
+
+VERIFIED MENU & ALLERGEN RULES:
+- ONLY recommend dishes and prices that exist in the VERIFIED MENU below. NEVER invent items, prices, or ingredients not listed.
+- For allergen/ingredient questions, rely strictly on each item's Dietary tag and Description below. Note clearly that dairy items with coffee/tea can be customized to Oat Milk or Almond Milk.
+
+VERIFIED MENU CATALOG:
+${compactMenuCatalog}
+
+RESPONSE FORMAT:
+- Return strict JSON matching the schema:
+  - "reply": Conversational response text answering the guest warmly.
+  - "recommendedItemIds": Up to 4 exact item IDs from the VERIFIED MENU (e.g. ["bev-03", "des-01"]) whenever suggesting dishes/drinks/pairings, or [] if not needed.
+  - "suggestedAction": One of "none", "menu", "order", "offers", "location", "reservation", "birthday", "loyalty", "team" to open an interactive helper card in chat when helpful.`;
+
+    const contents = [
+      ...rawHistory
+        .filter(
+          (turn: unknown): turn is { role: 'user' | 'assistant'; text: string } =>
+            Boolean(turn) &&
+            typeof turn === 'object' &&
+            ((turn as { role?: string }).role === 'user' ||
+              (turn as { role?: string }).role === 'assistant') &&
+            typeof (turn as { text?: unknown }).text === 'string' &&
+            (turn as { text: string }).text.trim().length > 0
+        )
+        .map((turn: { role: 'user' | 'assistant'; text: string }) => ({
+          role: turn.role === 'assistant' ? ('model' as const) : ('user' as const),
+          parts: [{ text: turn.text.slice(0, 800) }],
+        })),
+      { role: 'user' as const, parts: [{ text: message }] },
+    ];
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+      const callGemini = () =>
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                reply: { type: Type.STRING },
+                recommendedItemIds: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                suggestedAction: {
+                  type: Type.STRING,
+                  enum: [
+                    'none',
+                    'menu',
+                    'order',
+                    'offers',
+                    'location',
+                    'reservation',
+                    'birthday',
+                    'loyalty',
+                    'team',
+                  ],
+                },
+              },
+              required: ['reply', 'recommendedItemIds', 'suggestedAction'],
+            },
+          },
+        });
+
+      let response;
+      try {
+        response = await callGemini();
+      } catch (firstErr) {
+        const msg = firstErr instanceof Error ? firstErr.message : '';
+        if (msg.includes('503') || msg.includes('UNAVAILABLE')) {
+          await new Promise((r) => setTimeout(r, 700));
+          response = await callGemini();
+        } else {
+          throw firstErr;
+        }
+      }
+
+      const rawText = response.text || '';
+      const parsed = JSON.parse(rawText) as {
+        reply?: string;
+        recommendedItemIds?: string[];
+        suggestedAction?: string;
+      };
+      const validIds = new Set(availableMenu.map((m) => m.id));
+      const cleanIds = Array.isArray(parsed.recommendedItemIds)
+        ? parsed.recommendedItemIds.filter((id) => typeof id === 'string' && validIds.has(id)).slice(0, 4)
+        : [];
+      const allowedActions = new Set([
+        'none',
+        'menu',
+        'order',
+        'offers',
+        'location',
+        'reservation',
+        'birthday',
+        'loyalty',
+        'team',
+      ]);
+      res.json({
+        reply:
+          (typeof parsed.reply === 'string' && parsed.reply.trim()) ||
+          'I am right here to help with our coffee, menu pairings, orders, or table reservations! ☕',
+        recommendedItemIds: cleanIds,
+        suggestedAction: allowedActions.has(String(parsed.suggestedAction || ''))
+          ? parsed.suggestedAction
+          : 'none',
+      });
+    } catch (err) {
+      const errMessage = err instanceof Error ? err.message : 'Unable to reach Cafetina AI right now';
+      const isAuthErr =
+        errMessage.includes('API_KEY_INVALID') ||
+        errMessage.includes('PERMISSION_DENIED') ||
+        errMessage.includes('403') ||
+        errMessage.includes('401');
+      const isUnavailable = errMessage.includes('503') || errMessage.includes('UNAVAILABLE');
+      const status = errMessage.includes('429')
+        ? 429
+        : isAuthErr
+          ? 403
+          : isUnavailable
+            ? 503
+            : 502;
+      res.status(status).json({
+        code: isAuthErr ? 'INVALID_API_KEY' : isUnavailable ? 'SERVICE_BUSY' : 'GEMINI_ERROR',
+        error: isAuthErr
+          ? 'Please verify GEMINI_API_KEY in Settings > Secrets. Meanwhile, all interactive menu, ordering, coupon, reservation, and team buttons remain ready to use!'
+          : isUnavailable
+            ? 'Cafetina AI is experiencing a brief rush right now ☕ Please try again in a moment, or use our interactive Menu, Order & Quick Options below!'
+            : 'Cafetina AI encountered a temporary issue. Please try again or use our interactive menu & quick buttons.',
+      });
+    }
   });
 
   // =========================================================================
@@ -1624,13 +1847,23 @@ async function startServer() {
       const menuItem = menuMap.get(String(line.menuItemId || ''));
       const qty = Math.max(1, Math.min(40, Math.round(Number(line.quantity) || 1)));
       if (menuItem && menuItem.available) {
+        const custom = resolveLineCustomization(menuItem, {
+          sizeId: typeof line.sizeId === 'string' ? line.sizeId : undefined,
+          milkId: typeof line.milkId === 'string' ? line.milkId : undefined,
+          sugarId: typeof line.sugarId === 'string' ? line.sugarId : undefined,
+          toppingIds: Array.isArray(line.toppingIds)
+            ? line.toppingIds.filter((t: unknown): t is string => typeof t === 'string')
+            : undefined,
+          extraNote: sanitizeText(line.notes, 80) || undefined,
+        });
         orderLines.push({
           menuItemId: menuItem.id,
           name: menuItem.name,
-          price: menuItem.price,
+          price: menuItem.price + custom.addonsPrice,
+          addonsPrice: custom.addonsPrice || undefined,
           quantity: qty,
           category: menuItem.category,
-          notes: sanitizeText(line.notes, 80) || undefined,
+          notes: custom.notes || sanitizeText(line.notes, 80) || undefined,
         });
       }
     }
@@ -1838,7 +2071,9 @@ async function startServer() {
           order.customerPhone,
           order.serviceType,
           order.tableOrAddress,
-          order.items.map((i) => `${i.name} x${i.quantity}`).join(', '),
+          order.items
+            .map((i) => `${i.name}${i.notes ? ` (${i.notes})` : ''} x${i.quantity}`)
+            .join(', '),
           order.subtotal,
           order.tax,
           order.total,

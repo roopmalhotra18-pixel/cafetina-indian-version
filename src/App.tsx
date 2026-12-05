@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { QrCode, ShoppingBag, X } from 'lucide-react';
 import { BookingAndEnquirySection } from './components/BookingAndEnquirySection.tsx';
+import { CafetinaChatbot, type ChatbotSettingsInfo } from './components/CafetinaChatbot.tsx';
 import { CartDrawer } from './components/CartDrawer.tsx';
 import { CrmWorkspace } from './components/crm/CrmWorkspace.tsx';
 import { Footer } from './components/Footer.tsx';
@@ -12,6 +13,7 @@ import { INITIAL_MENU } from './data/seedData.ts';
 import { getSheetsAccessToken } from './lib/googleAuth.ts';
 import type {
   CafeTableRecord,
+  CouponRecord,
   FeedbackRecord,
   MenuCategory,
   MenuItem,
@@ -28,7 +30,8 @@ interface BootstrapPayload {
   menu: MenuItem[];
   feedback: FeedbackRecord[];
   tables?: CafeTableRecord[];
-  settings?: { gstRate: number; cafeName: string };
+  coupons?: CouponRecord[];
+  settings?: ChatbotSettingsInfo;
   sheetsConfig: {
     hasAppsScriptWebhook: boolean;
     maskedAppsScriptUrl?: string;
@@ -58,7 +61,16 @@ export default function App() {
   const [menu, setMenu] = useState<MenuItem[]>(INITIAL_MENU);
   const [feedbackList, setFeedbackList] = useState<FeedbackRecord[]>([]);
   const [tables, setTables] = useState<CafeTableRecord[]>([]);
-  const [gstRate, setGstRate] = useState(5);
+  const [coupons, setCoupons] = useState<CouponRecord[]>([]);
+  const [cafeSettings, setCafeSettings] = useState<ChatbotSettingsInfo>({
+    gstRate: 5,
+    cafeName: 'CAFETINA',
+    cafeAddress: '14 Courtyard Lane, Indiranagar, Bengaluru 560038',
+    cafePhone: '+91 80 4120 9800',
+    pointsPer100Inr: 10,
+    pointValueInr: 1,
+  });
+  const gstRate = cafeSettings.gstRate;
   const [selectedCategory, setSelectedCategory] = useState<MenuCategory | 'All'>('All');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
@@ -107,8 +119,16 @@ export default function App() {
       if (Array.isArray(data.tables)) {
         setTables(data.tables);
       }
-      if (data.settings && typeof data.settings.gstRate === 'number') {
-        setGstRate(data.settings.gstRate);
+      if (Array.isArray(data.coupons)) {
+        setCoupons(data.coupons);
+      }
+      if (data.settings) {
+        setCafeSettings((prev) => ({
+          ...prev,
+          ...data.settings,
+          gstRate:
+            typeof data.settings?.gstRate === 'number' ? data.settings.gstRate : prev.gstRate,
+        }));
       }
       if (data.sheetsConfig) {
         setSheetsConfig({
@@ -280,7 +300,7 @@ export default function App() {
       <Footer onOpenCrm={() => navigateTo('crm')} />
 
       {cartCount > 0 && !cartOpen && (
-        <div className="fixed bottom-5 right-5 z-40">
+        <div className="fixed bottom-20 right-5 sm:bottom-5 sm:right-48 z-40">
           <button
             type="button"
             onClick={() => setCartOpen(true)}
@@ -306,8 +326,26 @@ export default function App() {
         gstRate={gstRate}
         activeQrTable={activeQrTable}
         onUpdateCart={handleUpdateCart}
-        onClearCart={() => setCart({})}
+        onClearCart={() => setCart({})
+        }
         onOrderCreated={async (_order, meta) => {
+          return handleFormSheetAutoSync(meta?.sheetAppends, meta?.appsScriptRelayed);
+        }}
+      />
+
+      <CafetinaChatbot
+        menu={menu}
+        coupons={coupons}
+        tables={tables}
+        settings={cafeSettings}
+        activeQrTable={activeQrTable}
+        onOrderCreated={async (_order, meta) => {
+          return handleFormSheetAutoSync(meta?.sheetAppends, meta?.appsScriptRelayed);
+        }}
+        onReservationCreated={async (_res, meta) => {
+          return handleFormSheetAutoSync(meta?.sheetAppends, meta?.appsScriptRelayed);
+        }}
+        onEnquiryCreated={async (_enq, meta) => {
           return handleFormSheetAutoSync(meta?.sheetAppends, meta?.appsScriptRelayed);
         }}
       />
